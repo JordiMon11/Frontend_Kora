@@ -22,7 +22,11 @@ const { handlers } = NextAuth({
             `${process.env.NEXT_PUBLIC_API_URL}/auth/oauth-login`,
             {
               method: "POST",
-              headers: { "Content-Type": "application/json" },
+              headers: {
+                "Content-Type": "application/json",
+                // Secreto compartido con Odoo (KORA_OAUTH_SECRET): solo NextAuth puede usar este login
+                "X-Kora-OAuth-Secret": process.env.KORA_OAUTH_SECRET ?? "",
+              },
               body: JSON.stringify({
                 email: user.email,
                 name: user.name,

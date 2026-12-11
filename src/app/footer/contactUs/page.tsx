@@ -1,6 +1,7 @@
 "use client";
 
 import KoraIcon from "@/components/Icons/KoraIcon";
+import ContactForm from "@/components/ContactForm";
 
 export default function ContactPage() {
     return (
@@ -90,6 +91,8 @@ export default function ContactPage() {
                         </p>
                     </div>
                 </div>
+
+                <ContactForm />
 
                 <div className="mt-14 rounded-2xl bg-[#f6f0fa] p-6 sm:p-8">
                     <p className="mb-4 text-xs font-bold uppercase tracking-[0.25em] text-black/40">

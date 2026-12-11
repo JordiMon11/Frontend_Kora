@@ -66,7 +66,7 @@ export default function AdminProductoEditPage() {
           fd.append("files", file);
 
           // Llama a la API Route server-side — el token lo pone el servidor
-          const res = await fetch(`/api/admin/productos/images?id=${productId}`, {
+          const res = await fetch(`/api/admin/productos?images=1&id=${productId}`, {
             method: "POST",
             body: fd,
           });
@@ -102,7 +102,7 @@ export default function AdminProductoEditPage() {
     setImages(prev => prev.filter(u => u !== url));
     if (productId) {
       // API Route server-side
-      await fetch(`/api/admin/productos/images?id=${productId}`, {
+      await fetch(`/api/admin/productos?images=1&id=${productId}`, {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url }),

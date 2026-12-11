@@ -8,7 +8,7 @@ export async function GET(
   if (!token) return NextResponse.json({ error: "No autenticado" }, { status: 401 });
 
   const { id } = await params;
-  const API = process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
+  const API = process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || "http://localhost:8069";
 
   try {
     const res = await fetch(`${API}/orders/${id}`, {

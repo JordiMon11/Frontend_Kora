@@ -191,13 +191,15 @@ export default function PaymentForm() {
       const res = await fetch("/api/promociones/apply", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code: promoCode.trim(), orderTotal: subtotal }),
+        // Con bagId, Odoo guarda el código en la bolsa y ajusta el importe que cobrará Stripe
+        body: JSON.stringify({ code: promoCode.trim(), orderTotal: subtotal, bagId: bag?.id }),
       });
       const data = await res.json();
       if (!res.ok) {
         setPromoError(data.error || "Código no válido");
       } else {
         setPromoResult(data);
+        await elements?.fetchUpdates();
       }
     } catch {
       setPromoError("Error de conexión");
@@ -206,10 +208,18 @@ export default function PaymentForm() {
     }
   };
 
-  const handleRemovePromo = () => {
+  const handleRemovePromo = async () => {
     setPromoResult(null);
     setPromoCode("");
     setPromoError("");
+    if (bag?.id) {
+      await fetch("/api/promociones/remove", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bagId: bag.id }),
+      }).catch(() => null);
+      await elements?.fetchUpdates();
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {

@@ -82,7 +82,7 @@ export default function AdminFotosPage() {
     setEntries(prev => prev.map(e => e.id === entry.id ? { ...e, status: "uploading" } : e));
     try {
       const fd = new FormData(); fd.append("files", entry.file);
-      const res = await fetch(`/api/admin/productos/${entry.assignedProductId}/images`, { method: "POST", body: fd });
+      const res = await fetch(`/api/admin/productos?images=1&id=${entry.assignedProductId}`, { method: "POST", body: fd });
       if (!res.ok) throw new Error();
       const data = await res.json();
       setEntries(prev => prev.map(e => e.id === entry.id ? { ...e, status: "done", url: data.images?.[data.images.length-1] ?? "" } : e));

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 const getAPI = () =>
-  process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
+  process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || "http://localhost:8069";
 
 // POST /api/admin/productos          → crear producto nuevo
 // POST /api/admin/productos?images=1&id=X → subir imágenes

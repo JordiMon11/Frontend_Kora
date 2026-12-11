@@ -4,7 +4,7 @@ export async function POST(req: NextRequest) {
   const token = req.cookies.get("token")?.value;
   if (!token) return NextResponse.json({ error: "No autenticado" }, { status: 401 });
 
-  const API = process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
+  const API = process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || "http://localhost:8069";
   const { bagId, shippingAddress } = await req.json();
   if (!bagId) return NextResponse.json({ error: "bagId requerido" }, { status: 400 });
 

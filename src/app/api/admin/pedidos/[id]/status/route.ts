@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
-const API = () => process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
+const API = () => process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || "http://localhost:8069";
 
 export async function PATCH(
   req: NextRequest,

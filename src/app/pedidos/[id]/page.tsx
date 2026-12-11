@@ -152,6 +152,9 @@ export default function OrderDetailPage() {
 
           <div style="display:flex;justify-content:flex-end;margin:24px 0 40px;">
             <div style="min-width:280px;">
+              ${order.promoSaving ? `<div style="display:flex;justify-content:space-between;font-size:14px;padding:6px 0;color:#666;border-bottom:1px solid #f0eaf5;">
+                <span>Descuento (${order.promoCode})</span><span style="color:#111;font-weight:600;">−${order.promoSaving.toFixed(2)} €</span>
+              </div>` : ""}
               <div style="display:flex;justify-content:space-between;font-size:14px;padding:6px 0;color:#666;border-bottom:1px solid #f0eaf5;">
                 <span>Subtotal (sin IVA)</span><span style="color:#111;font-weight:600;">${subtotal.toFixed(2)} €</span>
               </div>
@@ -292,6 +295,12 @@ export default function OrderDetailPage() {
           )}
 
           <div className="mt-5 pt-4 border-t border-gray-200 flex flex-col gap-1.5">
+            {order.promoSaving ? (
+              <div className="flex justify-between text-xs text-gray-400">
+                <span>Descuento ({order.promoCode})</span>
+                <span className="text-black font-medium">−{order.promoSaving.toFixed(2)} €</span>
+              </div>
+            ) : null}
             <div className="flex justify-between text-xs text-gray-400">
               <span>Subtotal (sin IVA)</span>
               <span className="text-black font-medium">{subtotal.toFixed(2)} €</span>

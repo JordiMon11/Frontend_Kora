@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
   const { password } = body;
   if (!password) return NextResponse.json({ error: "Contraseña requerida" }, { status: 400 });
 
-  const API = process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
+  const API = process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || "http://localhost:8069";
 
   try {
     const res = await fetch(`${API}/api/admin/verify`, {
