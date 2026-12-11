@@ -4,6 +4,8 @@ import Facebook from "next-auth/providers/facebook";
 
 const { handlers } = NextAuth({
   secret: process.env.NEXTAUTH_SECRET,
+  // Necesario fuera de Vercel (servidor propio, localhost): acepta la dirección de la propia web
+  trustHost: true,
   providers: [
     Google({
       clientId: process.env.GOOGLE_CLIENT_ID!,
@@ -27,20 +29,22 @@ const { handlers } = NextAuth({
                 // Secreto compartido con Odoo (KORA_OAUTH_SECRET): solo NextAuth puede usar este login
                 "X-Kora-OAuth-Secret": process.env.KORA_OAUTH_SECRET ?? "",
               },
+              // Odoo comprueba este token con Google/Facebook y saca de ahí el email, nombre y foto
               body: JSON.stringify({
-                email: user.email,
-                name: user.name,
                 provider: account.provider,
-                providerId: account.providerAccountId,
-                photoUrl: user.image,
+                accessToken: account.access_token,
               }),
             }
           );
           if (res.ok) {
             const data = await res.json();
             token.backendToken = data.token;
+          } else {
+            console.error("Odoo rechazó el login social:", res.status, await res.text());
           }
-        } catch {}
+        } catch (e) {
+          console.error("No se pudo conectar con Odoo para el login social:", e);
+        }
       }
       return token;
     },

@@ -1,33 +1,52 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import Cookies from "js-cookie";
 import { Elements } from "@stripe/react-stripe-js";
-import { loadStripe } from "@stripe/stripe-js";
-import { createPaymentIntent } from "@/api/payment/route";
+import { loadStripe, Stripe } from "@stripe/stripe-js";
+import { createPaymentIntent, PaymentError } from "@/api/payment/route";
 import PaymentForm from "@/components/PaymentForm";
 
-//Carga la clave publica de stripe desde el .env
-const stripePromise = loadStripe(
-  process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY!
-);
-
 export default function CheckoutPage() {
+  const router = useRouter();
   const [clientSecret, setClientSecret] = useState("");
+  const [stripePromise, setStripePromise] = useState<Promise<Stripe | null> | null>(null);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     async function loadPaymentIntent() {
       const bagId = Cookies.get("bagId");
 
       if (!bagId) return;
-      const data = await createPaymentIntent(bagId);
-      setClientSecret(data.clientSecret);
+      try {
+        // Odoo crea el pedido y el cobro; la clave publicable de Stripe también viene de Odoo
+        const data = await createPaymentIntent(bagId);
+        const publishableKey = data.publishableKey || process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
+        setStripePromise(loadStripe(publishableKey));
+        setClientSecret(data.clientSecret);
+      } catch (e) {
+        if (e instanceof PaymentError && e.status === 401) {
+          // Para pagar hay que iniciar sesión (la bolsa se conserva)
+          router.push("/auth");
+          return;
+        }
+        setError(e instanceof Error ? e.message : "No se pudo preparar el pago");
+      }
     }
 
     loadPaymentIntent();
-  }, []);
+  }, [router]);
 
-  if (!clientSecret) {
+  if (error) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <p className="p-10 text-red-600">{error}</p>
+      </div>
+    );
+  }
+
+  if (!clientSecret || !stripePromise) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <p className="p-10">Cargando pago...</p>

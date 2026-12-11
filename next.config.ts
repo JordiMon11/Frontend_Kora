@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 
-// Backend Odoo. Las imágenes subidas desde el panel se sirven desde aquí (/web/image/...)
+// Backend Odoo. Todas las fotos (productos y perfiles) se guardan y se sirven desde Odoo
 const API_URL = process.env.NEXT_PUBLIC_API_URL || process.env.API_URL || "http://localhost:8069";
 const api = new URL(API_URL);
 // En local Odoo está en localhost: Next 16 bloquea por defecto imágenes de IPs privadas
@@ -14,10 +14,6 @@ const nextConfig: NextConfig = {
   images: {
     dangerouslyAllowLocalIP: isLocalApi,
     remotePatterns: [
-      {
-        protocol: "https",
-        hostname: "res.cloudinary.com",
-      },
       {
         protocol: api.protocol === "https:" ? "https" : "http",
         hostname: api.hostname,

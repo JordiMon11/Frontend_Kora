@@ -83,12 +83,14 @@ export default function ProfilePage() {
     if (!file) return;
     const fd = new FormData();
     fd.append("file", file);
-    fd.append("upload_preset", "Kora-Proyect");
     try {
-      const res = await fetch("https://api.cloudinary.com/v1_1/dpllhvudg/image/upload", { method: "POST", body: fd });
+      // La foto se guarda en Odoo
+      const res = await fetch("/api/users/me/photo", { method: "POST", body: fd });
       const data = await res.json();
-      setImage(data.secure_url);
-      setForm(prev => ({ ...prev, photoUrl: data.secure_url }));
+      if (!res.ok) throw new Error(data.error);
+      setImage(data.photoUrl);
+      setPhotoUrl(data.photoUrl);
+      setForm(prev => ({ ...prev, photoUrl: data.photoUrl }));
     } catch { console.error("Error subiendo imagen"); }
   };
 
