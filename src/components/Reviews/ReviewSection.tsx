@@ -1,5 +1,6 @@
 "use client";
 
+import Cookies from "js-cookie";
 import { useEffect, useMemo, useState } from "react";
 import { Swiper, SwiperSlide } from "swiper/react";
 import styles from "@/styles/buttons.module.css";
@@ -9,6 +10,7 @@ import StarIcon from "@/components/Icons/StarIcon";
 
 type Review = {
   id: number;
+  userId?: number;
   userName: string;
   rating: number;
   comment: string;
@@ -39,6 +41,37 @@ export default function ReviewSection({ productId }: { productId: number }) {
   const [visibleCount, setVisibleCount] = useState(REVIEWS_PER_LOAD);
   const [loading, setLoading] = useState(true);
   const [isEnd, setIsEnd] = useState(false);
+  const [me, setMe] = useState<{ id: number; role: string } | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!Cookies.get("token")) return;
+    fetch("/api/users/me", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => data && setMe({ id: data.id, role: data.role }))
+      .catch(() => setMe(null));
+  }, []);
+
+  const canDelete = (review: Review) =>
+    !!me && (me.role === "ADMIN" || (review.userId !== undefined && review.userId === me.id));
+
+  const handleDelete = async (reviewId: number) => {
+    const token = Cookies.get("token");
+    if (!token || !window.confirm("¿Eliminar esta valoración?")) return;
+    setDeletingId(reviewId);
+    try {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/reviews/${reviewId}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) throw new Error();
+      setReviews((prev) => prev.filter((r) => r.id !== reviewId));
+    } catch {
+      window.alert("No se pudo eliminar la valoración");
+    } finally {
+      setDeletingId(null);
+    }
+  };
 
   useEffect(() => {
     const fetchReviews = async () => {
@@ -114,12 +147,22 @@ export default function ReviewSection({ productId }: { productId: number }) {
                   </div>
                   <RatingStars rating={review.rating} />
                   <p className="mt-4 line-clamp-5 text-sm leading-6 text-black/70">{review.comment}</p>
+                  {canDelete(review) && (
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(review.id)}
+                      disabled={deletingId === review.id}
+                      className="mt-auto self-start pt-4 text-xs font-semibold text-black/50 underline underline-offset-4 hover:text-black disabled:opacity-50"
+                    >
+                      {deletingId === review.id ? "Eliminando..." : "Eliminar"}
+                    </button>
+                  )}
                 </article>
               </SwiperSlide>
             ))}
           </Swiper>
 
-          <ReviewForm productId={productId} onReviewCreated={(r) => setReviews((prev) => [r, ...prev])} />
+          <ReviewForm productId={productId} onReviewCreated={(r) => setReviews((prev) => [r, ...prev.filter((p) => p.id !== r.id)])} />
 
           {hasMoreReviews && isEnd && (
             <button

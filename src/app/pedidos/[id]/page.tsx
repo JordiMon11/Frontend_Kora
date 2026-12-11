@@ -1,6 +1,7 @@
 "use client";
 
 import { cloudinaryUrl } from "@/lib/cloudinary";
+import { HELP_EMAIL } from "@/lib/contact";
 
 import { useEffect, useState } from "react";
 import { useRouter, useParams } from "next/navigation";
@@ -96,7 +97,7 @@ export default function OrderDetailPage() {
             <div>
               <div style="font-size:38px;font-weight:900;letter-spacing:0.12em;color:#111;text-transform:uppercase;">KORA</div>
               <div style="font-size:11px;color:#CDB4DB;letter-spacing:0.25em;text-transform:uppercase;margin-top:4px;">Fashion Store</div>
-              <div style="font-size:12px;color:#888;margin-top:10px;line-height:1.8;">koramailhelp@gmail.com<br/>www.kora.es</div>
+              <div style="font-size:12px;color:#888;margin-top:10px;line-height:1.8;">${HELP_EMAIL}<br/>www.kora.es</div>
             </div>
             <div style="text-align:right;">
               <div style="font-size:11px;font-weight:700;color:#CDB4DB;letter-spacing:0.25em;text-transform:uppercase;">Factura</div>
@@ -172,7 +173,7 @@ export default function OrderDetailPage() {
           </div>
 
           <div style="border-top:2px solid #f0eaf5;padding-top:22px;font-size:12px;color:#CDB4DB;text-align:center;line-height:1.9;">
-            KORA Fashion Store · koramailhelp@gmail.com · www.kora.es<br/>
+            KORA Fashion Store · ${HELP_EMAIL} · www.kora.es<br/>
             Factura oficial · ${invoiceNum} · Conserva este documento para tus registros
           </div>
         </div>

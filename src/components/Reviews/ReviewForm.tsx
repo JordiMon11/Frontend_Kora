@@ -6,7 +6,7 @@ import { useState } from "react";
 import styles from "@/styles/buttons.module.css";
 import StarIcon from "@/components/Icons/StarIcon";
 
-type Review = { id: number; userName: string; rating: number; comment: string };
+type Review = { id: number; userId?: number; userName: string; rating: number; comment: string };
 
 export default function ReviewForm({
   productId,
