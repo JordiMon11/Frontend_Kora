@@ -1,38 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { jwtDecode } from "jwt-decode";
+import { SESSION_COOKIE } from "@/lib/server/odoo";
+import { sessionFromToken } from "@/lib/server/session";
 
-type UserPayload = {
-  sub: string;
-  id: number;
-  name: string;
-  username: string;
-  role: string;
-  exp: number;
-};
-
+/** Datos de la sesión actual, sacados del token de la cookie httpOnly. */
 export async function GET(req: NextRequest) {
-  const token = req.cookies.get("token")?.value;
-
-  if (!token) {
-    return NextResponse.json({ logged: false }, { status: 401 });
-  }
-
-  try {
-    const decoded = jwtDecode<UserPayload>(token);
-
-    if (decoded.exp * 1000 < Date.now()) {
-      return NextResponse.json({ logged: false }, { status: 401 });
-    }
-
-    return NextResponse.json({
-      logged: true,
-      id: decoded.id,
-      name: decoded.name,
-      username: decoded.username,
-      email: decoded.sub,
-      role: decoded.role,
-    });
-  } catch {
-    return NextResponse.json({ logged: false }, { status: 401 });
-  }
+  const session = sessionFromToken(req.cookies.get(SESSION_COOKIE)?.value);
+  return NextResponse.json(session, { status: session.logged ? 200 : 401 });
 }

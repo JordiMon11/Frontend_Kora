@@ -6,7 +6,7 @@ import KoraIcon from "./Icons/KoraIcon";
 import ProfileIcon from "./Icons/ProfileIcon";
 import HeartIcon from "./Icons/HeartIcon";
 import BagIcon from "./Icons/BagIcon";
-import { useAuth } from "@/app/context/AuthContext";
+import { useAuth } from "@/context/AuthContext";
 import LensIcon from "./Icons/LensIcon";
 
 export default function NavBar() {

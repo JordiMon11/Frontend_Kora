@@ -1,15 +1,22 @@
 "use client";
 
-import { cloudinaryUrl } from "@/lib/cloudinary";
+import { imageUrl } from "@/lib/images";
 
 import Image from "next/image";
 import Link from "next/link";
 import { PaymentElement, useElements, useStripe } from "@stripe/react-stripe-js";
 import { useEffect, useState } from "react";
-import { getBag, getBagIdFromCookie } from "@/api/bag/route";
+import Cookies from "js-cookie";
+import { getCurrentBag } from "@/services/bag";
+import { applyPromotion, removePromotion } from "@/services/promotions";
+import { getMyProfile, updateMyProfile } from "@/services/users";
+import { useAuth } from "@/context/AuthContext";
+import { SHIPPING_COOKIE } from "@/lib/checkout";
 import styles from "@/styles/buttons.module.css";
 import SpanishFlagIcon from "./Icons/SpanishFlagIcon";
-import { BagType } from "@/api/types/bag";
+import type { BagType } from "@/types/bag";
+import type { AppliedPromotion } from "@/types/promotion";
+import type { UserProfile } from "@/types/user";
 
 type AddressEntry = {
   id: string;
@@ -52,7 +59,7 @@ export default function PaymentForm() {
   const [loadingBag, setLoadingBag] = useState(true);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const { logged: isLoggedIn, loading: authLoading } = useAuth();
 
   const [email, setEmail] = useState("");
   const [dni, setDni] = useState("");
@@ -72,43 +79,22 @@ export default function PaymentForm() {
   const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
   const [saveAddress, setSaveAddress] = useState(false);
   const [addressLabel, setAddressLabel] = useState("");
-  const [userProfile, setUserProfile] = useState<{
-    name: string;
-    username: string;
-    email: string;
-    address: string;
-    photoUrl: string;
-  } | null>(null);
+  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
 
   const [promoCode, setPromoCode] = useState("");
   const [promoLoading, setPromoLoading] = useState(false);
   const [promoError, setPromoError] = useState("");
-  const [promoResult, setPromoResult] = useState<{
-    code: string;
-    description: string;
-    discountType: string;
-    discountValue: number;
-    discount: number;
-  } | null>(null);
+  const [promoResult, setPromoResult] = useState<AppliedPromotion | null>(null);
 
   const country = "España";
   const shipping = 0;
   const inputClass = `${styles.inputBox} w-full px-5 py-5 text-lg`;
 
   useEffect(() => {
-    const checkAuth = async () => {
-      try {
-        const res = await fetch("/api/auth/me");
-        const data = await res.json();
-        if (data.logged) {
-          setIsLoggedIn(true);
-          loadUserProfile();
-        }
-      } catch {}
-    };
-    checkAuth();
+    if (authLoading) return;
+    if (isLoggedIn) loadUserProfile();
     loadBag();
-  }, []);
+  }, [authLoading, isLoggedIn]);
 
   useEffect(() => {
     if (!selectedAddressId || selectedAddressId === "new") return;
@@ -125,10 +111,7 @@ export default function PaymentForm() {
 
   const loadBag = async () => {
     try {
-      const bagId = getBagIdFromCookie();
-      if (!bagId) { setBag(null); return; }
-      const data = await getBag(bagId);
-      setBag(data);
+      setBag(await getCurrentBag());
     } catch {
       setBag(null);
     } finally {
@@ -138,9 +121,7 @@ export default function PaymentForm() {
 
   const loadUserProfile = async () => {
     try {
-      const res = await fetch("/api/users/me", { cache: "no-store" });
-      if (!res.ok) return;
-      const data = await res.json();
+      const data = await getMyProfile();
       setUserProfile(data);
       const addresses = parseUserAddresses(data.address);
       setSavedAddresses(addresses);
@@ -155,17 +136,7 @@ export default function PaymentForm() {
       ...savedAddresses.filter((a) => a.id !== newAddress.id),
     ].slice(0, 5);
     try {
-      await fetch("/api/users/me", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: userProfile.name,
-          username: userProfile.username,
-          email: userProfile.email,
-          address: serializeAddresses(updated),
-          photoURL: userProfile.photoUrl,
-        }),
-      });
+      await updateMyProfile({ address: serializeAddresses(updated) });
     } catch {}
   };
 
@@ -188,21 +159,11 @@ export default function PaymentForm() {
     setPromoError("");
     setPromoResult(null);
     try {
-      const res = await fetch("/api/promociones/apply", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        // Con bagId, Odoo guarda el código en la bolsa y ajusta el importe que cobrará Stripe
-        body: JSON.stringify({ code: promoCode.trim(), orderTotal: subtotal, bagId: bag?.id }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setPromoError(data.error || "Código no válido");
-      } else {
-        setPromoResult(data);
-        await elements?.fetchUpdates();
-      }
-    } catch {
-      setPromoError("Error de conexión");
+      // Con bagId, Odoo guarda el código en la bolsa y ajusta el importe que cobrará Stripe
+      setPromoResult(await applyPromotion(promoCode.trim(), subtotal, bag?.id));
+      await elements?.fetchUpdates();
+    } catch (error) {
+      setPromoError(error instanceof Error ? error.message : "Código no válido");
     } finally {
       setPromoLoading(false);
     }
@@ -213,11 +174,7 @@ export default function PaymentForm() {
     setPromoCode("");
     setPromoError("");
     if (bag?.id) {
-      await fetch("/api/promociones/remove", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ bagId: bag.id }),
-      }).catch(() => null);
+      await removePromotion(bag.id).catch(() => null);
       await elements?.fetchUpdates();
     }
   };
@@ -237,7 +194,8 @@ export default function PaymentForm() {
       .filter(Boolean)
       .join(", ");
 
-    document.cookie = `shippingAddress=${encodeURIComponent(fullAddress)}; max-age=86400; path=/`;
+    // La página de vuelta de Stripe la envía a Odoo junto con el pedido
+    Cookies.set(SHIPPING_COOKIE, fullAddress, { expires: 1, sameSite: "lax" });
 
     if (isLoggedIn && saveAddress && street && postalCode && city) {
       const newEntry: AddressEntry = {
@@ -259,7 +217,8 @@ export default function PaymentForm() {
     const { error } = await stripe.confirmPayment({
       elements,
       confirmParams: {
-        return_url: `${process.env.NEXT_PUBLIC_FRONTEND_URL}/checkout/success`,
+        // Stripe vuelve a esta misma web (sirve igual en local que en producción)
+        return_url: `${window.location.origin}/checkout/success`,
       },
     });
 
@@ -656,7 +615,7 @@ export default function PaymentForm() {
                 <div key={item.id} className="flex gap-4">
                   <div className="relative h-24 w-24 shrink-0 bg-gray-100">
                     <Image
-                      src={cloudinaryUrl(item.productImage, { width: 200, height: 250 })}
+                      src={imageUrl(item.productImage, { width: 200, height: 250 })}
                       alt={item.productName}
                       fill
                       className="object-contain p-2"

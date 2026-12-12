@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useAuth } from "@/app/context/AuthContext";
+import { useAuth } from "@/context/AuthContext";
+import { verifyAdminPassword } from "@/services/admin";
+import { ApiError } from "@/services/http";
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const { logged, loading, role } = useAuth();
@@ -70,15 +72,16 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     setError("");
 
     try {
-      // La llamada va a la API Route de Next.js — server-side
-      // El token nunca sale al cliente, el servidor lo lee de la cookie httpOnly
-      const res = await fetch("/api/admin/verify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password }),
-      });
+      // Odoo comprueba la contraseña del administrador (y que es ADMIN)
+      const ok = await verifyAdminPassword(password).then(
+        () => true,
+        (error) => {
+          if (error instanceof ApiError && (error.status === 401 || error.status === 403)) return false;
+          throw error;
+        },
+      );
 
-      if (res.ok) {
+      if (ok) {
         setVerified(true);
         setPassword("");
         setAttempts(0);

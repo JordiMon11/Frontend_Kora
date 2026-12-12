@@ -2,26 +2,26 @@
 import Link from "next/link";
 import { useEffect } from "react";
 import Cookies from "js-cookie";
+import { getBagIdFromCookie, removeBagIdCookie } from "@/services/bag";
+import { getOrderFromBag } from "@/services/orders";
+import { SHIPPING_COOKIE } from "@/lib/checkout";
 
 export default function SuccessPage() {
 
   useEffect(() => {
-    const bagId = Cookies.get("bagId");
-    const shippingAddress = Cookies.get("shippingAddress") || "";
+    const bagId = getBagIdFromCookie();
+    const shippingAddress = Cookies.get(SHIPPING_COOKIE) || "";
     if (!bagId) return;
 
     const createOrder = async () => {
       try {
-        await fetch("/api/orders/from-bag", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ bagId, shippingAddress }),
-        });
+        // Odoo confirma el pedido de esta bolsa (pagado en Stripe) y guarda la dirección de envío
+        await getOrderFromBag(bagId, shippingAddress);
       } catch (e) {
         console.error("Error creando pedido:", e);
       } finally {
-        Cookies.remove("bagId");
-        Cookies.remove("shippingAddress");
+        removeBagIdCookie();
+        Cookies.remove(SHIPPING_COOKIE);
       }
     };
 

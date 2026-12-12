@@ -1,11 +1,11 @@
 "use client";
 
-import { cloudinaryUrl } from "@/lib/cloudinary";
+import { imageUrl } from "@/lib/images";
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { getProducts } from "@/api/product/route";
-import { Product } from "@/api/types/product";
+import { deleteProduct, getProducts } from "@/services/products";
+import { Product } from "@/types/product";
 import Link from "next/link";
 
 export default function AdminProductosPage() {
@@ -25,11 +25,7 @@ export default function AdminProductosPage() {
     if (!confirm("¿Eliminar este producto? Esta acción no se puede deshacer.")) return;
     setDeleting(id);
     try {
-      // Llama a la API Route server-side — el token nunca sale al cliente
-      const res = await fetch(`/api/admin/productos?id=${id}`, {
-        method: "DELETE",
-      });
-      if (!res.ok) throw new Error();
+      await deleteProduct(id);
       setProducts(prev => prev.filter(p => p.id !== id));
     } catch {
       alert("Error eliminando producto");
@@ -40,7 +36,7 @@ export default function AdminProductosPage() {
 
   const filtered = products.filter(p =>
     p.name.toLowerCase().includes(search.toLowerCase()) ||
-    p.category.toLowerCase().includes(search.toLowerCase())
+    (p.category ?? "").toLowerCase().includes(search.toLowerCase())
   );
 
   if (fetching) return (
@@ -101,7 +97,7 @@ export default function AdminProductosPage() {
                     <td className="px-5 py-3">
                       <div className="w-12 h-12 rounded-lg bg-[#f2f2f2] overflow-hidden flex items-center justify-center">
                         {product.images?.[0]
-                          ? <img src={cloudinaryUrl(product.images[0], { width: 200, height: 250 })} alt={product.name} className="w-full h-full object-contain" onError={e => (e.target as HTMLImageElement).style.display = "none"} />
+                          ? <img src={imageUrl(product.images[0], { width: 200, height: 250 })} alt={product.name} className="w-full h-full object-contain" onError={e => (e.target as HTMLImageElement).style.display = "none"} />
                           : <span className="text-black/20 text-xs">Sin foto</span>
                         }
                       </div>

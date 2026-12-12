@@ -2,25 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { deletePromotion, getPromotions, savePromotion, togglePromotion } from "@/services/promotions";
+import { getCategories } from "@/services/products";
+import type { Promotion, PromotionInput } from "@/types/promotion";
 
-type DiscountType = "PERCENTAGE" | "FIXED";
-
-type Promotion = {
-  id: number;
-  code: string;
-  description: string;
-  discountType: DiscountType;
-  discountValue: number;
-  minOrderAmount: number | null;
-  maxUses: number | null;
-  currentUses: number;
-  startDate: string | null;
-  endDate: string | null;
-  active: boolean;
-  applicableCategory: string | null;
-};
-
-const empty = (): Omit<Promotion, "id" | "currentUses"> => ({
+const empty = (): PromotionInput => ({
   code: "",
   description: "",
   discountType: "PERCENTAGE",
@@ -55,11 +41,14 @@ export default function AdminPromocionesPage() {
   const [toggling, setToggling] = useState<number | null>(null);
   const [deleting, setDeleting] = useState<number | null>(null);
 
+  const [categories, setCategories] = useState<string[]>([]);
+  useEffect(() => { getCategories().then(setCategories).catch(() => setCategories([])); }, []);
+
   const load = () => {
     setFetching(true);
-    fetch("/api/admin/promociones")
-      .then(r => r.json())
-      .then(data => setPromos(Array.isArray(data) ? data : []))
+    getPromotions()
+      .then(setPromos)
+      .catch(() => setPromos([]))
       .finally(() => setFetching(false));
   };
 
@@ -92,20 +81,11 @@ export default function AdminPromocionesPage() {
     if (!form.code) { alert("El código es obligatorio"); return; }
     setSaving(true);
     try {
-      const url  = editing ? `/api/admin/promociones/${editing.id}` : "/api/admin/promociones";
-      const meth = editing ? "PUT" : "POST";
-      const res  = await fetch(url, {
-        method: meth,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
-      });
-      if (!res.ok) {
-        const err = await res.json();
-        alert(err.error || "Error guardando");
-        return;
-      }
+      await savePromotion(form, editing?.id);
       setShowForm(false);
       load();
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "Error guardando");
     } finally {
       setSaving(false);
     }
@@ -114,9 +94,7 @@ export default function AdminPromocionesPage() {
   const handleToggle = async (p: Promotion) => {
     setToggling(p.id);
     try {
-      const res = await fetch(`/api/admin/promociones/${p.id}`, { method: "PATCH" });
-      if (!res.ok) throw new Error();
-      const updated = await res.json();
+      const updated = await togglePromotion(p.id);
       setPromos(prev => prev.map(x => x.id === p.id ? { ...x, active: updated.active } : x));
     } catch {
       alert("Error al cambiar estado");
@@ -129,8 +107,7 @@ export default function AdminPromocionesPage() {
     if (!confirm("¿Eliminar esta promoción?")) return;
     setDeleting(id);
     try {
-      const res = await fetch(`/api/admin/promociones/${id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error();
+      await deletePromotion(id);
       setPromos(prev => prev.filter(p => p.id !== id));
     } catch {
       alert("Error eliminando");
@@ -349,11 +326,7 @@ export default function AdminPromocionesPage() {
                     className="w-full border border-black/20 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-black"
                   >
                     <option value="">Toda la tienda</option>
-                    <option value="men">Hombre</option>
-                    <option value="women">Mujer</option>
-                    <option value="kids">Kids</option>
-                    <option value="sneakers">Sneakers</option>
-                    <option value="essentials">Essentials</option>
+                    {categories.map(c => <option key={c} value={c}>{c}</option>)}
                   </select>
                 </div>
               </div>

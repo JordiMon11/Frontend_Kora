@@ -2,7 +2,11 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { useRouter, useParams } from "next/navigation";
-import { Product } from "@/api/types/product";
+import {
+  createProduct, deleteProductImage, getCategories, getProductById, updateProduct, uploadProductImages,
+} from "@/services/products";
+import { GENDER_LABEL, GENDERS } from "@/config/catalog";
+import type { Gender } from "@/types/product";
 
 type UploadingFile = { file: File; preview: string; done: boolean; error: boolean };
 
@@ -21,28 +25,36 @@ export default function AdminProductoEditPage() {
   const [description, setDescription] = useState("");
   const [price, setPrice] = useState("");
   const [category, setCategory] = useState("");
+  const [brand, setBrand] = useState("");
+  const [gender, setGender] = useState<Gender | "">("");
   const [images, setImages] = useState<string[]>([]);
   const [sizes, setSizes] = useState<{ size: string; stock: number }[]>([{ size: "", stock: 0 }]);
   const [uploading, setUploading] = useState<UploadingFile[]>([]);
   const [dragOver, setDragOver] = useState(false);
+  const [categories, setCategories] = useState<string[]>([]);
 
-  // Cargar producto existente — GET es público, no necesita auth
+  useEffect(() => {
+    getCategories().then(setCategories).catch(() => setCategories([]));
+  }, []);
+
+  // Cargar producto existente
   useEffect(() => {
     if (isNew || !productId) { setFetching(false); return; }
-    fetch(`${process.env.NEXT_PUBLIC_API_URL}/products/${productId}`)
-      .then(r => r.json())
-      .then((data: Product) => {
+    getProductById(productId)
+      .then((data) => {
         setName(data.name);
-        setDescription(data.description);
+        setDescription(data.description ?? "");
         setPrice(String(data.price));
-        setCategory(data.category);
+        setCategory(data.category ?? "");
+        setBrand(data.brand ?? "");
+        setGender(data.gender ?? "");
         setImages(data.images ?? []);
         setSizes(data.sizes?.map(s => ({ size: s.size, stock: s.stock })) ?? [{ size: "", stock: 0 }]);
       })
       .finally(() => setFetching(false));
   }, [productId, isNew]);
 
-  // ─── SUBIDA DE IMÁGENES — via API Route server-side ────────────────────────
+  // ─── SUBIDA DE IMÁGENES ──────────────────────────────────────────────────
 
   const uploadFiles = useCallback(async (files: File[]) => {
     const imageFiles = files.filter(f => f.type.startsWith("image/"));
@@ -62,17 +74,8 @@ export default function AdminProductoEditPage() {
       await Promise.all(batch.map(async (file, batchIdx) => {
         const globalIdx = uploading.length + i + batchIdx;
         try {
-          const fd = new FormData();
-          fd.append("files", file);
-
-          // Llama a la API Route server-side — el token lo pone el servidor
-          const res = await fetch(`/api/admin/productos?images=1&id=${productId}`, {
-            method: "POST",
-            body: fd,
-          });
-
-          if (!res.ok) throw new Error("Error subiendo imagen");
-          const data = await res.json();
+          // La foto se guarda en Odoo
+          const data = await uploadProductImages(productId!, [file]);
           const url = data.images?.[data.images.length - 1] ?? "";
           setImages(prev => [...prev, url]);
           setUploading(prev => prev.map((u, idx) =>
@@ -101,12 +104,7 @@ export default function AdminProductoEditPage() {
   const removeImage = async (url: string) => {
     setImages(prev => prev.filter(u => u !== url));
     if (productId) {
-      // API Route server-side
-      await fetch(`/api/admin/productos?images=1&id=${productId}`, {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url }),
-      });
+      await deleteProductImage(productId, url).catch(() => null);
     }
   };
 
@@ -117,7 +115,7 @@ export default function AdminProductoEditPage() {
   const updateSize = (i: number, field: "size" | "stock", value: string | number) =>
     setSizes(prev => prev.map((s, idx) => idx === i ? { ...s, [field]: value } : s));
 
-  // ─── GUARDAR — via API Route server-side ───────────────────────────────────
+  // ─── GUARDAR ─────────────────────────────────────────────────────────────
 
   const handleSave = async () => {
     if (!name || !price || !category) { setSaveError("Nombre, precio y categoría son obligatorios."); setTimeout(() => setSaveError(""), 4000); return; }
@@ -125,25 +123,12 @@ export default function AdminProductoEditPage() {
     try {
       const body = {
         name, description, price: parseFloat(price), category,
+        brand, gender, // "" = sin género
         images,
         sizes: sizes.filter(s => s.size.trim()).map(s => ({ size: s.size, stock: Number(s.stock) })),
       };
 
-      const res = await fetch(
-        isNew ? "/api/admin/productos" : `/api/admin/productos?id=${productId}`,
-        {
-          method: isNew ? "POST" : "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-        }
-      );
-
-      if (!res.ok) {
-        setSaveError("No se pudo guardar el producto. Inténtalo de nuevo.");
-        setTimeout(() => setSaveError(""), 4000);
-        return;
-      }
-      const data = await res.json();
+      const data = isNew ? await createProduct(body) : await updateProduct(productId!, body);
       setSaveOk(true);
       setSaveError("");
       setTimeout(() => setSaveOk(false), 3000);
@@ -344,15 +329,29 @@ export default function AdminProductoEditPage() {
 
             <div>
               <label className="text-[10px] font-bold tracking-widest uppercase text-black/40 block mb-1.5">Categoría *</label>
-              <select value={category} onChange={e => setCategory(e.target.value)}
-                className="w-full border border-black/20 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-black transition-colors">
-                <option value="">Seleccionar categoría...</option>
-                <option value="men">Hombre</option>
-                <option value="women">Mujer</option>
-                <option value="kids">Kids</option>
-                <option value="sneakers">Sneakers</option>
-                <option value="essentials">Essentials</option>
-              </select>
+              {/* Categorías de Odoo; si se escribe una nueva, Odoo la crea */}
+              <input list="kora-categories" value={category} onChange={e => setCategory(e.target.value)}
+                placeholder="Elige o escribe una categoría"
+                className="w-full border border-black/20 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-black transition-colors" />
+              <datalist id="kora-categories">
+                {categories.map(c => <option key={c} value={c} />)}
+              </datalist>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-[10px] font-bold tracking-widest uppercase text-black/40 block mb-1.5">Marca</label>
+                <input value={brand} onChange={e => setBrand(e.target.value)} placeholder="Kora"
+                  className="w-full border border-black/20 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-black transition-colors" />
+              </div>
+              <div>
+                <label className="text-[10px] font-bold tracking-widest uppercase text-black/40 block mb-1.5">Género</label>
+                <select value={gender} onChange={e => setGender(e.target.value as Gender | "")}
+                  className="w-full border border-black/20 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-black transition-colors">
+                  <option value="">Sin género</option>
+                  {GENDERS.map(g => <option key={g} value={g}>{GENDER_LABEL[g]}</option>)}
+                </select>
+              </div>
             </div>
 
             <button onClick={handleSave} disabled={saving}

@@ -1,20 +1,14 @@
 "use client";
 
-import Cookies from "js-cookie";
 import { useEffect, useMemo, useState } from "react";
 import { Swiper, SwiperSlide } from "swiper/react";
 import styles from "@/styles/buttons.module.css";
 import "swiper/css";
 import ReviewForm from "./ReviewForm";
 import StarIcon from "@/components/Icons/StarIcon";
-
-type Review = {
-  id: number;
-  userId?: number;
-  userName: string;
-  rating: number;
-  comment: string;
-};
+import { useAuth } from "@/context/AuthContext";
+import { deleteReview, getReviews } from "@/services/reviews";
+import type { Review } from "@/types/review";
 
 const REVIEWS_PER_LOAD = 6;
 
@@ -41,30 +35,17 @@ export default function ReviewSection({ productId }: { productId: number }) {
   const [visibleCount, setVisibleCount] = useState(REVIEWS_PER_LOAD);
   const [loading, setLoading] = useState(true);
   const [isEnd, setIsEnd] = useState(false);
-  const [me, setMe] = useState<{ id: number; role: string } | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
-
-  useEffect(() => {
-    if (!Cookies.get("token")) return;
-    fetch("/api/users/me", { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => data && setMe({ id: data.id, role: data.role }))
-      .catch(() => setMe(null));
-  }, []);
+  const { logged, id: myId, role } = useAuth();
 
   const canDelete = (review: Review) =>
-    !!me && (me.role === "ADMIN" || (review.userId !== undefined && review.userId === me.id));
+    logged && (role === "ADMIN" || (review.userId !== undefined && review.userId === myId));
 
   const handleDelete = async (reviewId: number) => {
-    const token = Cookies.get("token");
-    if (!token || !window.confirm("¿Eliminar esta valoración?")) return;
+    if (!window.confirm("¿Eliminar esta valoración?")) return;
     setDeletingId(reviewId);
     try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/reviews/${reviewId}`, {
-        method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!res.ok) throw new Error();
+      await deleteReview(reviewId);
       setReviews((prev) => prev.filter((r) => r.id !== reviewId));
     } catch {
       window.alert("No se pudo eliminar la valoración");
@@ -74,22 +55,13 @@ export default function ReviewSection({ productId }: { productId: number }) {
   };
 
   useEffect(() => {
-    const fetchReviews = async () => {
-      try {
-        const res = await fetch(
-          `${process.env.NEXT_PUBLIC_API_URL}/products/${productId}/reviews`
-        );
-        if (!res.ok) throw new Error();
-        const data = await res.json();
+    getReviews(productId)
+      .then((data) => {
         setReviews(data);
         setVisibleCount(REVIEWS_PER_LOAD);
-      } catch {
-        setReviews([]);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchReviews();
+      })
+      .catch(() => setReviews([]))
+      .finally(() => setLoading(false));
   }, [productId]);
 
   const visibleReviews = reviews.slice(0, visibleCount);

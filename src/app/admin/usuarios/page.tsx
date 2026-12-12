@@ -2,16 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-
-type UserEntry = {
-  id: number;
-  name: string;
-  username: string;
-  email: string;
-  role: string;
-  address: string | null;
-  photoUrl: string | null;
-};
+import { getUsers } from "@/services/admin";
+import type { UserProfile as UserEntry } from "@/types/user";
 
 export default function AdminUsuariosPage() {
   const router = useRouter();
@@ -20,9 +12,9 @@ export default function AdminUsuariosPage() {
   const [search, setSearch] = useState("");
 
   useEffect(() => {
-    fetch("/api/admin/usuarios")
-      .then((r) => r.json())
-      .then((data) => setUsers(Array.isArray(data) ? data : []))
+    getUsers()
+      .then(setUsers)
+      .catch(() => setUsers([]))
       .finally(() => setFetching(false));
   }, []);
 

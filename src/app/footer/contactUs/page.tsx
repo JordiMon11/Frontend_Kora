@@ -2,7 +2,7 @@
 
 import KoraIcon from "@/components/Icons/KoraIcon";
 import ContactForm from "@/components/ContactForm";
-import { HELP_EMAIL } from "@/lib/contact";
+import { SITE } from "@/config/site";
 
 export default function ContactPage() {
     return (
@@ -77,10 +77,10 @@ export default function ContactPage() {
                             Nuestro correo de contacto es:
                             <br />
                             <a
-                                href={`mailto:${HELP_EMAIL}`}
+                                href={`mailto:${SITE.helpEmail}`}
                                 className="font-bold text-black underline underline-offset-4 hover:text-black/60"
                             >
-                                {HELP_EMAIL}
+                                {SITE.helpEmail}
                             </a>
                         </p>
 

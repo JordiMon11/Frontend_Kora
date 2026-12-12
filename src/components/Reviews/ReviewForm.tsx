@@ -1,12 +1,12 @@
 "use client";
 
-import Cookies from "js-cookie";
 import Link from "next/link";
 import { useState } from "react";
 import styles from "@/styles/buttons.module.css";
 import StarIcon from "@/components/Icons/StarIcon";
-
-type Review = { id: number; userId?: number; userName: string; rating: number; comment: string };
+import { useAuth } from "@/context/AuthContext";
+import { saveReview } from "@/services/reviews";
+import type { Review } from "@/types/review";
 
 export default function ReviewForm({
   productId,
@@ -15,12 +15,13 @@ export default function ReviewForm({
   productId: number;
   onReviewCreated: (newReview: Review) => void;
 }) {
-  const token = Cookies.get("token");
+  const { logged } = useAuth();
+  const [error, setError] = useState<string | null>(null);
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState("");
   const [loading, setLoading] = useState(false);
 
-  if (!token) {
+  if (!logged) {
     return (
       <div className="mt-10 bg-[#f7f7f7] p-6">
         <p className="font-bold">¿Quieres valorar este producto?</p>
@@ -39,25 +40,14 @@ export default function ReviewForm({
     e.preventDefault();
     if (!comment.trim()) return;
     setLoading(true);
+    setError(null);
     try {
-      const res = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/products/${productId}/reviews`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({ rating, comment }),
-        }
-      );
-      if (!res.ok) throw new Error();
-      const newReview = await res.json();
+      const newReview = await saveReview(productId, rating, comment);
       onReviewCreated(newReview);
       setRating(5);
       setComment("");
-    } catch {
-      // silencioso
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo publicar la valoración");
     } finally {
       setLoading(false);
     }
@@ -99,6 +89,8 @@ export default function ReviewForm({
           className="w-full resize-none border border-black/10 bg-white p-4 text-sm outline-none focus:border-[#CDB4DB]"
         />
       </div>
+
+      {error && <p className="mt-3 text-sm text-red-500">{error}</p>}
 
       <button
         type="submit"

@@ -1,43 +1,18 @@
 "use client";
 
-import { cloudinaryUrl } from "@/lib/cloudinary";
-import { HELP_EMAIL } from "@/lib/contact";
-
 import { useEffect, useState } from "react";
-import { useRouter, useParams } from "next/navigation";
-import { useAuth } from "@/app/context/AuthContext";
-import { Order } from "@/api/order/route";
+import { useParams, useRouter } from "next/navigation";
+import { SITE } from "@/config/site";
+import { expectedDeliveryDate, deliveryProgress, ORDER_STATUS_LABEL, ORDER_STEPS, orderStepIndex } from "@/config/orders";
+import { imageUrl } from "@/lib/images";
+import { useRequireLogin } from "@/hooks/useRequireLogin";
+import { getOrder } from "@/services/orders";
 import KoraIcon from "@/components/Icons/KoraIcon";
-
-const STATUS_LABEL: Record<string, string> = {
-  PENDING: "Realizado", SHIPPED: "Enviado", IN_TRANSIT: "En camino", DELIVERED: "Entregado",
-};
-const STATUS_STEPS = ["PENDING", "SHIPPED", "IN_TRANSIT", "DELIVERED"];
-
-// Proporciones de tiempo acumulado por estado (0 a 1)
-const STATUS_PROGRESS: Record<string, number> = {
-  PENDING:    0,
-  SHIPPED:    0.35,
-  IN_TRANSIT: 0.70,
-  DELIVERED:  1,
-};
-
-function getExpectedDelivery(order: Order): string {
-  const d = new Date(order.date);
-  d.setDate(d.getDate() + (order.deliveryDays ?? 7));
-  return d.toLocaleDateString("es-ES", { day: "2-digit", month: "long", year: "numeric" });
-}
-
-function getDaysRemaining(order: Order): number | null {
-  if (order.status === "DELIVERED") return 0;
-  const totalDays = order.deliveryDays ?? 7;
-  const elapsed = Math.round(STATUS_PROGRESS[order.status] * totalDays);
-  const remaining = totalDays - elapsed;
-  return Math.max(remaining, 1);
-}
+import LoadingSpinner from "@/components/LoadingSpinner";
+import type { Order } from "@/types/order";
 
 export default function OrderDetailPage() {
-  const { logged, loading } = useAuth();
+  const { ready } = useRequireLogin();
   const router = useRouter();
   const params = useParams();
   const orderId = Number(params.id);
@@ -47,35 +22,24 @@ export default function OrderDetailPage() {
   const [downloading, setDownloading] = useState(false);
 
   useEffect(() => {
-    if (!loading && !logged) router.push("/auth");
-  }, [loading, logged, router]);
-
-  useEffect(() => {
-    if (loading) return;
-    if (!logged) return;
-    setOrderLoading(true);
-    fetch(`/api/orders/${orderId}`)
-      .then(r => r.json())
-      .then(data => setOrder({ ...data, total: data.total ?? 0, items: data.items ?? [] }))
-      .catch(() => router.push("/pedidos"))
+    if (!ready) return;
+    getOrder(orderId)
+      .then(setOrder)
+      .catch(() => router.replace("/pedidos"))
       .finally(() => setOrderLoading(false));
-  }, [loading, logged, orderId]);
+  }, [ready, orderId, router]);
 
-  if (loading || orderLoading) return (
-    <div className="min-h-screen flex items-center justify-center bg-[#f5f5f5]">
-      <div className="w-10 h-10 border-2 border-[#CDB4DB] border-t-transparent rounded-full animate-spin" />
-    </div>
-  );
+  if (!ready || orderLoading) return <LoadingSpinner />;
 
   if (!order) return null;
 
-  const stepIndex = STATUS_STEPS.indexOf(order.status);
+  const stepIndex = orderStepIndex(order.status);
   const date = new Date(order.date);
-  const expectedDelivery = getExpectedDelivery(order);
-  const daysRemaining = getDaysRemaining(order);
-  const invoiceNum = `KOR-${String(order.id).padStart(6, "0")}`;
+  const expectedDelivery = expectedDeliveryDate(order);
+  const daysRemaining = deliveryProgress(order).daysLeft;
+  const invoiceNum = order.reference;
   const total = order.total ?? 0;
-  const subtotal = total / 1.21;
+  const subtotal = total / (1 + SITE.vatRate);
   const iva = total - subtotal;
   const items = order.items ?? [];
   const clientName = order.userName || "";
@@ -97,13 +61,13 @@ export default function OrderDetailPage() {
             <div>
               <div style="font-size:38px;font-weight:900;letter-spacing:0.12em;color:#111;text-transform:uppercase;">KORA</div>
               <div style="font-size:11px;color:#CDB4DB;letter-spacing:0.25em;text-transform:uppercase;margin-top:4px;">Fashion Store</div>
-              <div style="font-size:12px;color:#888;margin-top:10px;line-height:1.8;">${HELP_EMAIL}<br/>www.kora.es</div>
+              <div style="font-size:12px;color:#888;margin-top:10px;line-height:1.8;">${SITE.helpEmail}<br/>${SITE.website}</div>
             </div>
             <div style="text-align:right;">
               <div style="font-size:11px;font-weight:700;color:#CDB4DB;letter-spacing:0.25em;text-transform:uppercase;">Factura</div>
               <div style="font-size:30px;font-weight:900;color:#111;margin-top:4px;">${invoiceNum}</div>
               <div style="font-size:13px;color:#888;margin-top:6px;">${date.toLocaleDateString("es-ES", { day: "2-digit", month: "long", year: "numeric" })} · ${date.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}</div>
-              <div style="display:inline-block;margin-top:10px;padding:6px 20px;border-radius:20px;background:#f0eaf5;color:#111;font-size:11px;font-weight:700;letter-spacing:0.15em;text-transform:uppercase;text-align:center;">${STATUS_LABEL[order.status]}</div>
+              <div style="display:inline-block;margin-top:10px;padding:6px 20px;border-radius:20px;background:#f0eaf5;color:#111;font-size:11px;font-weight:700;letter-spacing:0.15em;text-transform:uppercase;text-align:center;">${ORDER_STATUS_LABEL[order.status]}</div>
             </div>
           </div>
 
@@ -160,7 +124,7 @@ export default function OrderDetailPage() {
                 <span>Subtotal (sin IVA)</span><span style="color:#111;font-weight:600;">${subtotal.toFixed(2)} €</span>
               </div>
               <div style="display:flex;justify-content:space-between;font-size:14px;padding:6px 0;color:#666;border-bottom:1px solid #f0eaf5;">
-                <span>IVA (21%)</span><span style="color:#111;font-weight:600;">${iva.toFixed(2)} €</span>
+                <span>IVA (${Math.round(SITE.vatRate * 100)}%)</span><span style="color:#111;font-weight:600;">${iva.toFixed(2)} €</span>
               </div>
               <div style="display:flex;justify-content:space-between;font-size:14px;padding:6px 0;color:#666;border-bottom:1px solid #f0eaf5;">
                 <span>Envio</span><span style="color:#2e7d32;font-weight:700;">Gratis</span>
@@ -173,7 +137,7 @@ export default function OrderDetailPage() {
           </div>
 
           <div style="border-top:2px solid #f0eaf5;padding-top:22px;font-size:12px;color:#CDB4DB;text-align:center;line-height:1.9;">
-            KORA Fashion Store · ${HELP_EMAIL} · www.kora.es<br/>
+            KORA Fashion Store · ${SITE.helpEmail} · ${SITE.website}<br/>
             Factura oficial · ${invoiceNum} · Conserva este documento para tus registros
           </div>
         </div>
@@ -213,7 +177,7 @@ export default function OrderDetailPage() {
           <button onClick={() => router.push("/pedidos")} className="text-xs text-gray-400 hover:text-gray-600 mb-1 flex items-center gap-1 transition-colors">
             ← Volver a pedidos
           </button>
-          <h1 className="text-2xl font-bold tracking-tight text-black">Pedido #{order.id}</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-black">Pedido {order.reference}</h1>
           <p className="text-sm text-gray-400 mt-0.5">
             {date.toLocaleDateString("es-ES", { weekday: "long", day: "2-digit", month: "long", year: "numeric" })}
           </p>
@@ -241,24 +205,24 @@ export default function OrderDetailPage() {
                 <span className="font-semibold text-green-600">Entregado</span>
               ) : (
                 <>Entrega estimada: <span className="font-semibold text-gray-600">{expectedDelivery}</span>
-                {daysRemaining !== null && daysRemaining > 0 && (
+                {daysRemaining > 0 && (
                   <span className="ml-2 text-[#CDB4DB] font-bold">({daysRemaining} día{daysRemaining !== 1 ? "s" : ""} restante{daysRemaining !== 1 ? "s" : ""})</span>
                 )}</>
               )}
             </span>
           </div>
           <div className="flex items-center gap-0">
-            {STATUS_STEPS.map((step, i) => (
+            {ORDER_STEPS.map((step, i) => (
               <div key={step} className="flex items-center flex-1 last:flex-none">
                 <div className="flex flex-col items-center gap-1.5">
                   <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-colors ${i <= stepIndex ? "bg-[#CDB4DB] text-white" : "bg-gray-100 text-gray-400"}`}>
                     {i < stepIndex ? "✓" : i + 1}
                   </div>
                   <span className={`text-[10px] font-semibold tracking-wide text-center ${i <= stepIndex ? "text-[#CDB4DB]" : "text-gray-300"}`}>
-                    {STATUS_LABEL[step]}
+                    {ORDER_STATUS_LABEL[step]}
                   </span>
                 </div>
-                {i < STATUS_STEPS.length - 1 && (
+                {i < ORDER_STEPS.length - 1 && (
                   <div className={`flex-1 h-0.5 mb-4 mx-1 transition-colors ${i < stepIndex ? "bg-[#CDB4DB]" : "bg-gray-100"}`} />
                 )}
               </div>
@@ -277,7 +241,7 @@ export default function OrderDetailPage() {
                 <div key={item.id} className="flex items-center gap-4 py-4 first:pt-0 last:pb-0">
                   <div className="w-16 h-16 rounded-lg bg-[#f0eaf5] flex items-center justify-center shrink-0 overflow-hidden">
                     {item.productImage
-                      ? <img src={cloudinaryUrl(item.productImage, { width: 300, height: 375 })} alt={item.productName} className="w-full h-full object-contain" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
+                      ? <img src={imageUrl(item.productImage, { width: 300, height: 375 })} alt={item.productName} className="w-full h-full object-contain" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
                       : <div className="w-6 h-6 opacity-20"><KoraIcon className="w-full h-full" /></div>
                     }
                   </div>
@@ -307,7 +271,7 @@ export default function OrderDetailPage() {
               <span className="text-black font-medium">{subtotal.toFixed(2)} €</span>
             </div>
             <div className="flex justify-between text-xs text-gray-400">
-              <span>IVA (21%)</span>
+              <span>IVA ({Math.round(SITE.vatRate * 100)}%)</span>
               <span className="text-black font-medium">{iva.toFixed(2)} €</span>
             </div>
             <div className="flex justify-between text-xs text-gray-400">
@@ -335,7 +299,7 @@ export default function OrderDetailPage() {
             <h2 className="text-xs font-bold tracking-[0.2em] uppercase text-gray-400 mb-4">Datos de la factura</h2>
             <div className="text-sm text-gray-600 flex flex-col gap-1.5">
               <p><span className="font-semibold text-black">Nº factura:</span> {invoiceNum}</p>
-              <p><span className="font-semibold text-black">Nº pedido:</span> #{order.id}</p>
+              <p><span className="font-semibold text-black">Nº pedido:</span> {order.reference}</p>
               <p><span className="font-semibold text-black">Fecha:</span> {date.toLocaleDateString("es-ES", { day: "2-digit", month: "long", year: "numeric" })}</p>
               <p><span className="font-semibold text-black">Entrega est.:</span> {expectedDelivery}</p>
             </div>

@@ -2,16 +2,15 @@
 
 import { useEffect, useRef, useState } from "react";
 import styles from "@/styles/buttons.module.css";
-import { verify2FA, resend2FA } from "@/api/auth/route";
-import Cookies from "js-cookie";
-import { jwtDecode } from "jwt-decode";
-import { UserPayload } from "@/api/types/jwtPayload";
-import { useAuth } from "@/app/context/AuthContext";
+import { verify2FA, resend2FA } from "@/services/auth";
+import { useAuth } from "@/context/AuthContext";
+import { trustDevice } from "@/lib/trustedDevice";
 
 interface Props {
     email: string;
     rememberMe: boolean;
-    onSuccess: (name: string, id: number, verifiedToken: string) => void;
+    /** Se llama con la sesión ya iniciada. */
+    onSuccess: () => void;
     onClose: () => void;
 }
 
@@ -22,7 +21,7 @@ export default function TwoFactorModal({ email, rememberMe, onSuccess, onClose }
     const [resent, setResent] = useState(false);
     const [countdown, setCountdown] = useState(0);
     const inputRef = useRef<HTMLInputElement>(null);
-    const { saveToken } = useAuth();
+    const { signIn } = useAuth();
 
     useEffect(() => {
         inputRef.current?.focus();
@@ -44,22 +43,9 @@ export default function TwoFactorModal({ email, rememberMe, onSuccess, onClose }
         try {
             const data = await verify2FA(email, code);
 
-            // Guarda el token verificado de forma segura via API Route (httpOnly)
-            await saveToken(data.token, rememberMe);
-
-            // Si marcó "Recuérdame", guarda la cookie vinculada al email del usuario
-            // Así si otro usuario inicia sesión en el mismo dispositivo,
-            // no hereda el 2fa_trusted de este usuario
-            if (rememberMe) {
-                Cookies.set("2fa_trusted", email, {
-                    expires: 30,
-                    secure: process.env.NODE_ENV === "production",
-                    sameSite: "strict",
-                });
-            }
-
-            const decoded = jwtDecode<UserPayload>(data.token);
-            onSuccess(decoded.name, decoded.id, data.token);
+            await signIn(data.token, rememberMe);
+            if (rememberMe) trustDevice(email);
+            onSuccess();
 
         } catch (err) {
             if (err instanceof Error && err.message === "INVALID_CODE") {

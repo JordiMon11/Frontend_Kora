@@ -1,23 +1,30 @@
 "use client";
 
-import { Product } from "@/api/types/product";
 import { useEffect, useMemo, useState } from "react";
-import { getProducts } from "@/api/product/route";
+import { useSearchParams } from "next/navigation";
+import { getProducts } from "@/services/products";
+import { GENDER_LABEL, GENDERS } from "@/config/catalog";
+import type { Gender, Product } from "@/types/product";
 import LensIcon from "@/components/Icons/LensIcon";
 import CategoryIcon from "@/components/Icons/CategoryIcon";
 import ProductCard from "@/components/Products/ProductCard";
 import styles from "@/styles/buttons.module.css";
 
-type Gender = "MEN" | "WOMEN" | "KIDS" | "UNISEX";
+function genderFromUrl(value: string | null): "all" | Gender {
+  const upper = value?.toUpperCase();
+  return GENDERS.find((g) => g === upper) ?? "all";
+}
 
 export default function SearchPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [search, setSearch] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState("all");
-  const [selectedGender, setSelectedGender] = useState<"all" | Gender>("all");
+  // Los enlaces de la portada y las colecciones llegan con ?gender=MEN&category=Sneakers
+  const params = useSearchParams();
+  const [search, setSearch] = useState(params.get("q") ?? "");
+  const [selectedCategory, setSelectedCategory] = useState(params.get("category") ?? "all");
+  const [selectedGender, setSelectedGender] = useState<"all" | Gender>(genderFromUrl(params.get("gender")));
   const [selectedBrand, setSelectedBrand] = useState("all");
 
   const [showFilters, setShowFilters] = useState(false);
@@ -30,21 +37,8 @@ export default function SearchPage() {
   const PRODUCTS_PER_LOAD = 20;
   const [visibleCount, setVisibleCount] = useState(PRODUCTS_PER_LOAD);
 
-  const genders: Array<"all" | Gender> = [
-    "all",
-    "MEN",
-    "WOMEN",
-    "KIDS",
-    "UNISEX",
-  ];
-
-  const genderLabels: Record<"all" | Gender, string> = {
-    all: "Todos",
-    MEN: "Hombre",
-    WOMEN: "Mujer",
-    KIDS: "Niños",
-    UNISEX: "Unisex",
-  };
+  const genders: Array<"all" | Gender> = ["all", ...GENDERS];
+  const genderLabels: Record<"all" | Gender, string> = { all: "Todos", ...GENDER_LABEL };
 
   useEffect(() => {
     const fetchProducts = async () => {
@@ -85,6 +79,12 @@ export default function SearchPage() {
     return ["all", ...uniqueCategories];
   }, [products]);
 
+  // ?category=sneakers → "Sneakers" (el nombre tal cual está en Odoo), para marcar el botón
+  useEffect(() => {
+    const match = categories.find((c) => c.toLowerCase() === selectedCategory.toLowerCase());
+    if (match && match !== selectedCategory) setSelectedCategory(match);
+  }, [categories, selectedCategory]);
+
   const mainCategories = useMemo(() => {
     return categories.slice(0, 6);
   }, [categories]);
@@ -103,12 +103,12 @@ export default function SearchPage() {
 
   const filteredProducts = products
     .filter((product) => {
-      const matchesSearch = `${product.name} ${product.description}`
+      const matchesSearch = `${product.name} ${product.description ?? ""}`
         .toLowerCase()
         .includes(search.toLowerCase());
 
       const matchesCategory =
-        selectedCategory === "all" || product.category === selectedCategory;
+        selectedCategory === "all" || product.category?.toLowerCase() === selectedCategory.toLowerCase();
 
       const matchesGender =
         selectedGender === "all" || product.gender === selectedGender;

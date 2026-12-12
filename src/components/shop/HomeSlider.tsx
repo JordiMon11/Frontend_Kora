@@ -7,13 +7,10 @@ import { Autoplay, Pagination } from "swiper/modules";
 import "swiper/css";
 import "swiper/css/navigation";
 import "swiper/css/pagination";
+import { HOME } from "@/config/collections";
 
 export default function HomeSlider() {
-  const slides = [
-    { src: "/carousel/carousel1.png", alt: "Imagen 1" },
-    { src: "/carousel/carousel2.png", alt: "Imagen 2" },
-    { src: "/carousel/carousel3.png", alt: "Imagen 3" },
-  ];
+  const slides = HOME.carousel;
 
   return (
     //Carrusel de fotos del home

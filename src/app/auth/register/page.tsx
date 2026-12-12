@@ -6,18 +6,17 @@ import GoogleButton from "@/components/GoogleButton";
 import FacebookButton from "@/components/FacebookButton";
 import Link from "next/link";
 import { useState, useEffect } from "react";
-import { useAuth } from "@/app/context/AuthContext";
+import { useAuth } from "@/context/AuthContext";
 import { useRouter } from "next/navigation";
-import { login, register, checkUsername } from "@/api/auth/route";
-import { jwtDecode } from "jwt-decode";
-import { UserPayload } from "@/api/types/jwtPayload";
+import { login, register, checkUsername } from "@/services/auth";
+import { isValidPassword, PASSWORD_HINT, USERNAME_HINT, USERNAME_PATTERN } from "@/lib/password";
 import HourglassIcon from "@/components/Icons/HourglassIcon";
 import CheckIcon from "@/components/Icons/Checkicon";
 import CrossIcon from "@/components/Icons/CrossIcon";
 
 export default function RegisterPage() {
     const router = useRouter();
-    const { email, setLogged, setName: setContextName, setUsername: setContextUsername, setId, saveToken } = useAuth();
+    const { email, signIn } = useAuth();
     const [password, setPassword] = useState("");
     const [name, setName] = useState("");
     const [surname, setSurname] = useState("");
@@ -29,13 +28,10 @@ export default function RegisterPage() {
     const [checkingUsername, setCheckingUsername] = useState(false);
     const [generalError, setGeneralError] = useState<string | null>(null);
 
-    const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&]).{6,}$/;
-    const usernameRegex = /^[a-zA-Z0-9_]{3,20}$/;
-
     useEffect(() => {
         if (!password) { setPasswordError(null); return; }
-        if (!passwordRegex.test(password)) {
-            setPasswordError("Debe tener mayúscula, minúscula, número y símbolo (@$!%*?&)");
+        if (!isValidPassword(password)) {
+            setPasswordError(PASSWORD_HINT);
         } else {
             setPasswordError(null);
         }
@@ -45,8 +41,8 @@ export default function RegisterPage() {
         setUsernameOk(false);
         if (!username) { setUsernameError(null); return; }
 
-        if (!usernameRegex.test(username)) {
-            setUsernameError("Solo letras, números y _ (3-20 caracteres)");
+        if (!USERNAME_PATTERN.test(username)) {
+            setUsernameError(USERNAME_HINT);
             return;
         }
 
@@ -77,8 +73,8 @@ export default function RegisterPage() {
         e.preventDefault();
         setGeneralError(null);
 
-        if (!passwordRegex.test(password)) {
-            setPasswordError("Contraseña no válida");
+        if (!isValidPassword(password)) {
+            setPasswordError(PASSWORD_HINT);
             return;
         }
         if (!usernameOk) {
@@ -89,18 +85,10 @@ export default function RegisterPage() {
         try {
             await register(name + " " + surname, username, email, password);
             const data = await login(email, password);
-            await saveToken(data.token, false);
-
-            const decoded = jwtDecode<UserPayload>(data.token);
-            setContextName(decoded.name ?? "");
-            setContextUsername(decoded.username ?? "");
-            setId(decoded.id);
-            setLogged(true);
-
-            sessionStorage.removeItem("register_email");
+            await signIn(data.token, false);
             router.push("/profile");
-        } catch (error: any) {
-            if (error.message?.includes("usuario")) {
+        } catch (error) {
+            if (error instanceof Error && error.message.includes("usuario")) {
                 setUsernameError("Este nombre de usuario ya está en uso");
             } else {
                 setGeneralError("Error en el registro. Inténtalo de nuevo.");

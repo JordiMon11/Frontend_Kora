@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { sendContactMessage } from "@/services/contact";
 
 // Envía el mensaje a Odoo (POST /api/contact). Aparece en el panel de admin > Reportes
 // y en Odoo > Kora > Mensajes de contacto, desde donde se responde por correo.
@@ -18,13 +19,7 @@ export default function ContactForm() {
     setStatus("sending");
     setError("");
     try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/contact`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "No se pudo enviar el mensaje");
+      await sendContactMessage(form);
       setStatus("sent");
       setForm({ name: "", email: "", subject: "", message: "" });
     } catch (err) {

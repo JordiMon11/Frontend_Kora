@@ -2,10 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import Cookies from "js-cookie";
 import { Elements } from "@stripe/react-stripe-js";
 import { loadStripe, Stripe } from "@stripe/stripe-js";
-import { createPaymentIntent, PaymentError } from "@/api/payment/route";
+import { createPaymentIntent } from "@/services/payment";
+import { getOrCreateBag } from "@/services/bag";
+import { ApiError } from "@/services/http";
 import PaymentForm from "@/components/PaymentForm";
 
 export default function CheckoutPage() {
@@ -16,17 +17,14 @@ export default function CheckoutPage() {
 
   useEffect(() => {
     async function loadPaymentIntent() {
-      const bagId = Cookies.get("bagId");
-
-      if (!bagId) return;
       try {
+        const bag = await getOrCreateBag();
         // Odoo crea el pedido y el cobro; la clave publicable de Stripe también viene de Odoo
-        const data = await createPaymentIntent(bagId);
-        const publishableKey = data.publishableKey || process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
-        setStripePromise(loadStripe(publishableKey));
+        const data = await createPaymentIntent(bag.id);
+        setStripePromise(loadStripe(data.publishableKey));
         setClientSecret(data.clientSecret);
       } catch (e) {
-        if (e instanceof PaymentError && e.status === 401) {
+        if (e instanceof ApiError && e.status === 401) {
           // Para pagar hay que iniciar sesión (la bolsa se conserva)
           router.push("/auth");
           return;

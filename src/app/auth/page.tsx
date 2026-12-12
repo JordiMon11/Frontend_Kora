@@ -5,9 +5,9 @@ import { useState } from "react";
 import styles from "@/styles/buttons.module.css";
 import GoogleButton from "@/components/GoogleButton";
 import FacebookButton from "@/components/FacebookButton";
-import { checkEmail } from "@/api/auth/route";
+import { checkEmail } from "@/services/auth";
 import { useRouter } from "next/navigation";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "@/context/AuthContext";
 
 export default function RegisterPage() {
     const { setEmail } = useAuth();
@@ -18,9 +18,7 @@ export default function RegisterPage() {
         e.preventDefault();
         try {
             const data = await checkEmail(email);
-            setEmail(email);
-            // Guardamos el email en sessionStorage por si el usuario recarga
-            sessionStorage.setItem("register_email", email);
+            setEmail(email); // el contexto lo guarda por si el usuario recarga
 
             if (data.nextStep === "LOGIN") {
                 router.push(`/auth/login`);

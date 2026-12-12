@@ -1,6 +1,7 @@
 import NextAuth from "next-auth";
 import Google from "next-auth/providers/google";
 import Facebook from "next-auth/providers/facebook";
+import { odooApiUrl } from "@/lib/server/odoo";
 
 const { handlers } = NextAuth({
   secret: process.env.NEXTAUTH_SECRET,
@@ -21,7 +22,7 @@ const { handlers } = NextAuth({
       if (account && user) {
         try {
           const res = await fetch(
-            `${process.env.NEXT_PUBLIC_API_URL}/auth/oauth-login`,
+            `${odooApiUrl()}/auth/oauth-login`,
             {
               method: "POST",
               headers: {
@@ -48,9 +49,8 @@ const { handlers } = NextAuth({
       }
       return token;
     },
-    async session({ session, token }: any) {
-      session.backendToken = token.backendToken;
-      return session;
+    async session({ session, token }) {
+      return { ...session, backendToken: token.backendToken as string | undefined };
     },
   },
   pages: { signIn: "/auth" },

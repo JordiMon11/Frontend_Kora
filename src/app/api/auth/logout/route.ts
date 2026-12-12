@@ -1,16 +1,9 @@
 import { NextResponse } from "next/server";
+import { SESSION_COOKIE, sessionCookieOptions } from "@/lib/server/odoo";
 
-export async function POST() {
+/** Cierra la sesión: borra la cookie httpOnly. */
+export async function POST(req: Request) {
   const response = NextResponse.json({ ok: true });
-
-  // Borra la cookie httpOnly desde el servidor
-  response.cookies.set("token", "", {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "strict",
-    path: "/",
-    maxAge: 0, // expira inmediatamente
-  });
-
+  response.cookies.set(SESSION_COOKIE, "", { ...sessionCookieOptions(req), maxAge: 0 });
   return response;
 }

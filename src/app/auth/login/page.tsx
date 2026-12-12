@@ -5,13 +5,11 @@ import { useEffect, useState } from "react";
 import styles from "@/styles/buttons.module.css";
 import GoogleButton from "@/components/GoogleButton";
 import FacebookButton from "@/components/FacebookButton";
-import { login, send2FA } from "@/api/auth/route";
+import { login, send2FA } from "@/services/auth";
 import { useRouter } from "next/navigation";
-import { useAuth } from "@/app/context/AuthContext";
-import Cookies from 'js-cookie';
+import { useAuth } from "@/context/AuthContext";
 import TwoFactorModal from "@/components/Modals/TwoFactorModal";
-import { UserPayload } from "@/api/types/jwtPayload";
-import { jwtDecode } from "jwt-decode";
+import { isTrustedDevice, trustDevice } from "@/lib/trustedDevice";
 
 export default function LoginPage() {
     const [password, setPassword] = useState("");
@@ -20,10 +18,9 @@ export default function LoginPage() {
     const [errorMsg, setErrorMsg] = useState("");
     const [loading, setLoading] = useState(false);
     const [show2FA, setShow2FA] = useState(false);
-    const [pendingToken, setPendingToken] = useState("");
 
     const router = useRouter();
-    const { email, setLogged, setName, setId, setUsername, saveToken } = useAuth();
+    const { email, signIn } = useAuth();
 
     useEffect(() => {
         setError(false);
@@ -40,31 +37,13 @@ export default function LoginPage() {
         try {
             const data = await login(email, password);
 
-            const trusted = Cookies.get("2fa_trusted");
-            const isTrustedDevice = trusted && trusted === email;
-
-            if (isTrustedDevice) {
-                // Dispositivo de confianza — guarda token y entra directamente
-                await saveToken(data.token, rememberMe);
-
-                if (rememberMe) {
-                    Cookies.set("2fa_trusted", email, {
-                        expires: 30,
-                        secure: process.env.NODE_ENV === "production",
-                        sameSite: "strict",
-                    });
-                }
-
-                const decoded = jwtDecode<UserPayload>(data.token);
-                setName(decoded.name ?? "");
-                setUsername(decoded.username ?? "");
-                setId(decoded.id);
-                setLogged(true);
+            if (isTrustedDevice(email)) {
+                // Dispositivo de confianza: entra directamente
+                await signIn(data.token, rememberMe);
+                if (rememberMe) trustDevice(email);
                 router.push("/profile");
             } else {
-                // Requiere 2FA — guarda el token pendiente y muestra el modal
-                // El modal se encarga de guardar el token verificado en la cookie
-                setPendingToken(data.token);
+                // Pide el código que llega por email; el modal inicia la sesión al validarlo
                 await send2FA(email);
                 setShow2FA(true);
             }
@@ -116,8 +95,15 @@ export default function LoginPage() {
                 )}
 
                 <div className="flex justify-start w-[577px] mb-[20px]">
-                    <input type="checkbox" id="remember" name="remember" className="mr-2" />
-                    <label id="remember" className="text-sm ">
+                    <input
+                        type="checkbox"
+                        id="remember"
+                        name="remember"
+                        checked={rememberMe}
+                        onChange={(e) => setRememberMe(e.target.checked)}
+                        className="mr-2"
+                    />
+                    <label htmlFor="remember" className="text-sm">
                         Recuérdame
                     </label>
                 </div>
@@ -140,18 +126,8 @@ export default function LoginPage() {
                 <TwoFactorModal
                     email={email}
                     rememberMe={rememberMe}
-                    onSuccess={async (name, id, verifiedToken) => {
-                        const decoded = jwtDecode<UserPayload>(verifiedToken);
-                        setName(decoded.name ?? "");
-                        setUsername(decoded.username ?? "");
-                        setId(decoded.id);
-                        setLogged(true);
-                        router.push("/profile");
-                    }}
-                    onClose={() => {
-                        setShow2FA(false);
-                        setPendingToken("");
-                    }}
+                    onSuccess={() => router.push("/profile")}
+                    onClose={() => setShow2FA(false)}
                 />
             )}
         </div>

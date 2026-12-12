@@ -1,36 +1,72 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# KORA · Web (Next.js)
 
-## Getting Started
+Tienda online de KORA. Todo lo que guarda o calcula (productos, tallas y stock, clientes,
+bolsas, pedidos, pagos con Stripe, fotos, reseñas, promociones) vive en **Odoo**
+(repositorio [Odoo-Kora](https://github.com/JordiMon11/Odoo-Kora), módulo `kora_api`).
+Esta web solo pinta las páginas y habla con Odoo.
 
-First, run the development server:
+## Arrancar
+
+**Junto con Odoo (recomendado):** clona este repositorio al lado de Odoo-Kora y arranca desde allí
+(`docker compose up -d --build`). Instrucciones paso a paso en
+[Odoo-Kora/docs/funcional/GUIA-PUESTA-EN-MARCHA.md](https://github.com/JordiMon11/Odoo-Kora/blob/main/docs/funcional/GUIA-PUESTA-EN-MARCHA.md).
+
+```
+carpeta/
+  Odoo-Kora/       <- Odoo (docker compose)
+  Frontend_Kora/   <- esta web
+```
+
+**Solo la web, para programar** (con Odoo ya arrancado en http://localhost:8069):
+
+```bash
+cp .env.example .env.local
+```
+
+```bash
+npm install
+```
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+La web queda en http://localhost:3000.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Cómo está organizado `src/`
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Carpeta | Qué hay |
+| --- | --- |
+| `app/` | Las páginas (cada carpeta es una dirección: `app/pedidos` → `/pedidos`). |
+| `app/api/odoo/[...path]` | **El único puente con Odoo.** El navegador llama a `/api/odoo/...` y el servidor de la web lo reenvía a Odoo añadiendo la sesión del cliente. Solo deja pasar las rutas de la tienda. |
+| `app/api/auth/*` | Sesión: guardar/borrar la cookie (`set-token`, `logout`), leerla (`me`) y el login con Google/Facebook (`[...nextauth]`). |
+| `services/` | Una función por cada operación con Odoo, agrupadas por tema (`products`, `bag`, `orders`, `payment`, `users`, `reviews`, `wishlist`, `promotions`, `contact`, `admin`, `auth`). Las páginas solo usan estas funciones. |
+| `types/` | Los tipos de datos que devuelve Odoo (`Product`, `Order`, `BagType`...). |
+| `config/` | Todo lo que se puede cambiar sin tocar código: `site.ts` (correo, redes, IVA), `collections.ts` (textos de portada y colecciones), `catalog.ts` (géneros), `orders.ts` (estados del pedido). |
+| `context/` | Estado compartido: sesión (`AuthContext`) y favoritos (`WishlistContext`). |
+| `hooks/` | `useRequireLogin` (páginas que exigen sesión) y `useCollectionProducts` (carruseles). |
+| `components/` | Piezas reutilizables (tarjeta de producto, tarjeta de pedido, formularios de cuenta...). |
+| `lib/` | Utilidades: fotos (`images.ts`), reglas de contraseña (`password.ts`), y en `lib/server/` lo que solo corre en el servidor. |
 
-## Learn More
+## Qué se decide en Odoo y no en el código
 
-To learn more about Next.js, take a look at the following resources:
+- **Qué productos salen en la portada y en las colecciones:** marca la casilla *Destacado*
+  en Kora > Productos. Si no hay ninguno marcado, salen los últimos añadidos.
+- **Categorías:** las de Odoo. Los filtros y el panel de administración las leen de Odoo.
+- **Claves de Stripe:** en Odoo (Kora > Configuración > Stripe). La web no guarda ninguna.
+- **Correos, facturas y números de pedido (KOR-000012):** los genera Odoo.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Variables (`.env.local`)
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Explicadas una a una en [`.env.example`](.env.example). Las imprescindibles son
+`NEXT_PUBLIC_API_URL` y `API_URL` (dónde está Odoo); sin ellas la web avisa al arrancar.
 
-## Deploy on Vercel
+## Comprobar el código
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```bash
+npx tsc --noEmit
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+npm run build
+```

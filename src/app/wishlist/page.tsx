@@ -3,11 +3,10 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import ProductCard from "@/components/Products/ProductCard";
-import { getWishlist } from "@/api/wishlist/route";
-import { WishlistProduct } from "@/api/types/wishlist";
+import { getWishlist } from "@/services/wishlist";
+import { WishlistProduct } from "@/types/wishlist";
 import { useRouter } from "next/dist/client/components/navigation";
-import Cookies from "js-cookie";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "@/context/AuthContext";
 
 
 export default function WishlistPage() {

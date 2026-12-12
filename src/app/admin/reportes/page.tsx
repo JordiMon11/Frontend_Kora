@@ -2,20 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-
-type ReportStatus = "PENDING" | "READ" | "REPLIED" | "CLOSED";
-
-type Report = {
-  id: number;
-  name: string;
-  email: string;
-  subject: string;
-  message: string;
-  status: ReportStatus;
-  createdAt: string;
-  adminReply: string | null;
-  repliedAt: string | null;
-};
+import { deleteReport, getReports, replyToReport, updateReportStatus } from "@/services/admin";
+import type { Report, ReportStatus } from "@/types/admin";
 
 const STATUS_LABELS: Record<ReportStatus, string> = {
   PENDING: "Pendiente",
@@ -49,46 +37,27 @@ export default function AdminReportesPage() {
 
   const load = () => {
     setFetching(true);
-    fetch("/api/admin/reportes")
-      .then(r => r.json())
-      .then(data => setReports(Array.isArray(data) ? data : []))
+    getReports()
+      .then(setReports)
+      .catch(() => setReports([]))
       .finally(() => setFetching(false));
   };
 
   useEffect(load, []);
 
+  const replace = (updated: Report) => setReports((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
+
   // Marcar como leído al expandir
   const handleExpand = async (r: Report) => {
     if (expanded === r.id) { setExpanded(null); return; }
     setExpanded(r.id);
-    if (r.status === "PENDING") {
-      try {
-        const res = await fetch(`/api/admin/reportes/${r.id}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ status: "READ" }),
-        });
-        if (res.ok) {
-          const updated = await res.json();
-          setReports(prev => prev.map(x => x.id === r.id ? { ...x, status: updated.status } : x));
-        }
-      } catch {}
-    }
+    if (r.status === "PENDING") updateReportStatus(r.id, "READ").then(replace).catch(() => {});
   };
 
   const handleStatusChange = async (r: Report, status: ReportStatus) => {
     setStatusChanging(r.id);
-    try {
-      const res = await fetch(`/api/admin/reportes/${r.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status }),
-      });
-      if (res.ok) {
-        const updated = await res.json();
-        setReports(prev => prev.map(x => x.id === r.id ? { ...x, status: updated.status } : x));
-      }
-    } catch { alert("Error cambiando estado"); }
+    try { replace(await updateReportStatus(r.id, status)); }
+    catch { alert("Error cambiando estado"); }
     finally { setStatusChanging(null); }
   };
 
@@ -97,15 +66,8 @@ export default function AdminReportesPage() {
     if (!reply?.trim()) { alert("Escribe una respuesta"); return; }
     setSending(r.id);
     try {
-      const res = await fetch(`/api/admin/reportes/${r.id}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reply }),
-      });
-      if (!res.ok) throw new Error();
-      const updated = await res.json();
-      setReports(prev => prev.map(x => x.id === r.id ? updated : x));
-      setReplyText(prev => ({ ...prev, [r.id]: "" }));
+      replace(await replyToReport(r.id, reply)); // Odoo envía la respuesta por correo
+      setReplyText((prev) => ({ ...prev, [r.id]: "" }));
     } catch { alert("Error enviando respuesta"); }
     finally { setSending(null); }
   };
@@ -113,8 +75,8 @@ export default function AdminReportesPage() {
   const handleDelete = async (id: number) => {
     if (!confirm("¿Eliminar este reporte?")) return;
     try {
-      await fetch(`/api/admin/reportes/${id}`, { method: "DELETE" });
-      setReports(prev => prev.filter(r => r.id !== id));
+      await deleteReport(id);
+      setReports((prev) => prev.filter((r) => r.id !== id));
       if (expanded === id) setExpanded(null);
     } catch { alert("Error eliminando"); }
   };

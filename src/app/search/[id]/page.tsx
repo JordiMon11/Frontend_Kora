@@ -1,23 +1,16 @@
 "use client";
 
 import Image from "next/image";
-import { cloudinaryUrl } from "@/lib/cloudinary";
-import { getProductById } from "@/api/product/route";
+import { imageUrl } from "@/lib/images";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import { Product, ProductSize } from "@/api/types/product";
-import { addBagItem } from "@/api/bag/route";
-import { getProducts } from "@/api/product/route";
+import { getProductById, getProducts } from "@/services/products";
+import { addBagItem } from "@/services/bag";
+import { GENDER_LABEL as genderLabels } from "@/config/catalog";
+import type { Product, ProductSize } from "@/types/product";
 import RecomendedProducts from "@/components/Products/RecomendedProducts";
 import AddedModal from "@/components/Modals/AddedModal";
 import ProductReviews from "@/components/Reviews/ReviewSection";
-
-const genderLabels = {
-  MEN: "Hombre",
-  WOMEN: "Mujer",
-  KIDS: "Niños",
-  UNISEX: "Unisex",
-};
 
 export default function ProductPage() {
   const params = useParams();
@@ -121,7 +114,7 @@ export default function ProductPage() {
                 className="relative aspect-[4/5] w-full overflow-hidden bg-[#f2f2f2]"
               >
                 <Image
-                  src={cloudinaryUrl(image, { width: 800, height: 1000 })}
+                  src={imageUrl(image, { width: 800, height: 1000 })}
                   alt={`${product.name} imagen ${index + 1}`}
                   fill
                   priority={index === 0}

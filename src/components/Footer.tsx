@@ -7,6 +7,7 @@ import InstagramIcon from "./Icons/InstagramIcon";
 import TwitterIcon from "./Icons/TwitterIcon";
 import YoutubeIcon from "./Icons/YoutubeIcon";
 import PinIcon from "./Icons/PinIcon";
+import { SITE } from "@/config/site";
 
 export default function Footer() {
     const [open, setOpen] = useState(false);
@@ -29,21 +30,30 @@ export default function Footer() {
                     <div className="flex flex-col gap-10 lg:flex-row lg:justify-between">
                         <div className="order-1 flex justify-center gap-4 lg:order-2 lg:justify-end">
                             <Link
-                                href="https://www.instagram.com/"
+                                href={SITE.social.instagram}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                aria-label="Instagram"
                                 className="flex h-9 w-9 items-center justify-center rounded-full bg-white transition hover:scale-105"
                             >
                                 <InstagramIcon className="h-6 w-6 text-black" />
                             </Link>
 
                             <Link
-                                href="https://twitter.com/"
+                                href={SITE.social.twitter}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                aria-label="Twitter"
                                 className="flex h-9 w-9 items-center justify-center rounded-full bg-white transition hover:scale-105"
                             >
                                 <TwitterIcon className="h-6 w-6 text-black" />
                             </Link>
 
                             <Link
-                                href="https://www.youtube.com/"
+                                href={SITE.social.youtube}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                aria-label="Youtube"
                                 className="flex h-9 w-9 items-center justify-center rounded-full bg-white transition hover:scale-105"
                             >
                                 <YoutubeIcon className="h-6 w-6 text-black" />
@@ -104,7 +114,7 @@ export default function Footer() {
                                 <p>Spain</p>
                             </div>
 
-                            <p>© 2025 Köra, Inc. All Rights Reserved</p>
+                            <p>© {new Date().getFullYear()} Köra, Inc. All Rights Reserved</p>
                         </div>
 
                         <ul className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-center sm:gap-4 md:justify-end">

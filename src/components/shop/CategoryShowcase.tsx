@@ -1,15 +1,39 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { loadCollectionProducts } from "@/hooks/useCollectionProducts";
+import { imageUrl } from "@/lib/images";
+import type { CollectionCard as CategoryCard } from "@/config/collections";
 
-type CategoryCard = {
-    title: string;
-    href: string;
-    image: string;
-    label?: string;
-};
+/** Foto de cada tarjeta: la suya, o la de un producto de Odoo que cumpla su filtro. */
+function useCardImages(cards: CategoryCard[]) {
+    const [images, setImages] = useState<(string | undefined)[]>(() => cards.map((c) => c.image));
+    const key = JSON.stringify(cards);
+
+    useEffect(() => {
+        const list: CategoryCard[] = JSON.parse(key);
+        const used = new Set<string>();
+        Promise.all(
+            list.map((card) => (card.image ? Promise.resolve([]) : loadCollectionProducts(card.products, 4).catch(() => []))),
+        ).then((results) => {
+            setImages(
+                list.map((card, i) => {
+                    if (card.image) return card.image;
+                    // Se evita repetir la misma foto en dos tarjetas
+                    const photo = results[i].map((p) => p.images[0]).find((url) => url && !used.has(url));
+                    if (photo) used.add(photo);
+                    return photo ? imageUrl(photo, { width: 900, height: 1100 }) : undefined;
+                }),
+            );
+        });
+    }, [key]);
+
+    return images;
+}
 
 type CategoryShowcaseProps = {
-    eyebrow?: string;
     title: string;
     viewAllHref?: string;
     viewAllText?: string;
@@ -17,12 +41,13 @@ type CategoryShowcaseProps = {
 };
 
 export default function CategoryShowcase({
-    eyebrow = "Shop by style",
     title,
     viewAllHref,
     viewAllText = "Ver todo",
     cards,
 }: CategoryShowcaseProps) {
+    const images = useCardImages(cards);
+
     return (
         <div className="px-6 py-20 md:px-12 lg:px-16">
             <div className="mb-10 flex items-end justify-between gap-6">
@@ -43,19 +68,21 @@ export default function CategoryShowcase({
             </div>
 
             <div className="grid gap-5 md:grid-cols-3">
-                {cards.map((card) => (
+                {cards.map((card, index) => (
                     <Link
                         key={card.title}
                         href={card.href}
                         className="group relative h-[430px] overflow-hidden bg-neutral-200 md:h-[480px]"
                     >
-                        <Image
-                            src={card.image}
-                            alt={card.title}
-                            fill
-                            sizes="(max-width: 768px) 100vw, 33vw"
-                            className="object-cover transition duration-700 group-hover:scale-105"
-                        />
+                        {images[index] && (
+                            <Image
+                                src={images[index]}
+                                alt={card.title}
+                                fill
+                                sizes="(max-width: 768px) 100vw, 33vw"
+                                className="object-cover transition duration-700 group-hover:scale-105"
+                            />
+                        )}
 
                         <div className="absolute inset-0 bg-black/20 transition group-hover:bg-black/35" />
 
@@ -65,7 +92,7 @@ export default function CategoryShowcase({
                             </h3>
 
                             <p className="mt-3 w-fit text-sm font-medium underline underline-offset-4">
-                                {card.label || "Comprar"}
+                                {card.label}
                             </p>
                         </div>
                     </Link>

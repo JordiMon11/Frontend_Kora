@@ -1,45 +1,16 @@
 "use client";
 
-import React from "react";
-
-import { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-
-type OrderEntry = {
-  id: number;
-  date: string;
-  total: number;
-  status: "PENDING" | "SHIPPED" | "IN_TRANSIT" | "DELIVERED";
-  deliveryDays: number;
-  userName: string;
-  userEmail: string;
-  userAddress: string;
-};
-
-const STATUS_FLOW: OrderEntry["status"][] = ["PENDING", "SHIPPED", "IN_TRANSIT", "DELIVERED"];
-
-const STATUS_LABELS: Record<OrderEntry["status"], string> = {
-  PENDING: "Pendiente",
-  SHIPPED: "Enviado",
-  IN_TRANSIT: "En tránsito",
-  DELIVERED: "Entregado",
-};
-
-const STATUS_COLORS: Record<OrderEntry["status"], string> = {
-  PENDING: "bg-amber-50 text-amber-700 border border-amber-200",
-  SHIPPED: "bg-blue-50 text-blue-700 border border-blue-200",
-  IN_TRANSIT: "bg-purple-50 text-purple-700 border border-purple-200",
-  DELIVERED: "bg-green-50 text-green-700 border border-green-200",
-};
-
-function nextStatus(s: OrderEntry["status"]): OrderEntry["status"] | null {
-  const i = STATUS_FLOW.indexOf(s);
-  return i < STATUS_FLOW.length - 1 ? STATUS_FLOW[i + 1] : null;
-}
+import { getAllOrders, updateOrderStatus } from "@/services/admin";
+import {
+  ADMIN_ORDER_STATUS_LABEL as STATUS_LABELS, ORDER_STATUS_BADGE as STATUS_COLORS, ORDER_STEPS as STATUS_FLOW,
+  formatDate, nextOrderStatus as nextStatus,
+} from "@/config/orders";
+import type { Order as OrderEntry, OrderStatus } from "@/types/order";
 
 function fmtDate(d: string) {
-  if (!d) return "—";
-  return new Date(d).toLocaleDateString("es-ES", { day: "2-digit", month: "short", year: "numeric" });
+  return d ? formatDate(d, { day: "2-digit", month: "short", year: "numeric" }) : "—";
 }
 
 export default function AdminPedidosPage() {
@@ -52,25 +23,18 @@ export default function AdminPedidosPage() {
   const [expandedId, setExpandedId] = useState<number | null>(null);
 
   useEffect(() => {
-    fetch("/api/admin/pedidos")
-      .then((r) => r.json())
-      .then((data) => setOrders(Array.isArray(data) ? data : []))
+    getAllOrders()
+      .then(setOrders)
+      .catch(() => setOrders([]))
       .finally(() => setFetching(false));
   }, []);
 
-  const handleAdvance = async (order: OrderEntry) => {
-    const next = nextStatus(order.status);
-    if (!next) return;
-    setAdvancing(order.id);
+  /** Cambia el estado en Odoo (el cliente recibe el correo de seguimiento). */
+  const changeStatus = async (orderId: number, status: OrderStatus) => {
+    setAdvancing(orderId);
     try {
-      const res = await fetch(`/api/admin/pedidos/${order.id}/status`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: next }),
-      });
-      if (!res.ok) throw new Error();
-      const updated = await res.json();
-      setOrders((prev) => prev.map((o) => (o.id === order.id ? { ...o, status: updated.status } : o)));
+      const updated = await updateOrderStatus(orderId, status);
+      setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, status: updated.status } : o)));
     } catch {
       alert("Error actualizando el pedido");
     } finally {
@@ -78,12 +42,17 @@ export default function AdminPedidosPage() {
     }
   };
 
+  const handleAdvance = (order: OrderEntry) => {
+    const next = nextStatus(order.status);
+    if (next) changeStatus(order.id, next);
+  };
+
   const filtered = orders.filter((o) => {
     const q = search.toLowerCase();
     const matchesSearch =
       o.userName?.toLowerCase().includes(q) ||
       o.userEmail?.toLowerCase().includes(q) ||
-      String(o.id).includes(q);
+      o.reference?.toLowerCase().includes(q);
     const matchesStatus = filterStatus === "ALL" || o.status === filterStatus;
     return matchesSearch && matchesStatus;
   });
@@ -184,7 +153,7 @@ export default function AdminPedidosPage() {
                         className="border-b border-black/5 hover:bg-black/[0.01] transition-colors cursor-pointer"
                         onClick={() => setExpandedId(isExpanded ? null : o.id)}
                       >
-                        <td className="px-5 py-4 font-mono text-xs text-black/40">#{o.id}</td>
+                        <td className="px-5 py-4 font-mono text-xs text-black/40">{o.reference}</td>
                         <td className="px-5 py-4">
                           <p className="font-semibold">{o.userName || "—"}</p>
                           <p className="text-xs text-black/40">{o.userEmail}</p>
@@ -290,25 +259,7 @@ export default function AdminPedidosPage() {
                                   <button
                                     key={s}
                                     disabled={advancing === o.id}
-                                    onClick={async () => {
-                                      setAdvancing(o.id);
-                                      try {
-                                        const res = await fetch(`/api/admin/pedidos/${o.id}/status`, {
-                                          method: "PATCH",
-                                          headers: { "Content-Type": "application/json" },
-                                          body: JSON.stringify({ status: s }),
-                                        });
-                                        if (!res.ok) throw new Error();
-                                        const updated = await res.json();
-                                        setOrders((prev) =>
-                                          prev.map((ord) => (ord.id === o.id ? { ...ord, status: updated.status } : ord))
-                                        );
-                                      } catch {
-                                        alert("Error actualizando");
-                                      } finally {
-                                        setAdvancing(null);
-                                      }
-                                    }}
+                                    onClick={() => changeStatus(o.id, s)}
                                     className={`text-xs font-bold px-3 py-1.5 rounded-lg border transition-all disabled:opacity-40 ${STATUS_COLORS[s]} hover:opacity-80`}
                                   >
                                     {STATUS_LABELS[s]}

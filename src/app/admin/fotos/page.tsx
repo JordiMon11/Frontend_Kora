@@ -2,15 +2,16 @@
 
 import { useEffect, useRef, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { Product } from "@/api/types/product";
-import { getProducts } from "@/api/product/route";
+import { Product } from "@/types/product";
+import { getProducts, uploadProductImages } from "@/services/products";
+import { insertBulkImages, previewBulkImages } from "@/services/admin";
+import type { BulkImageEntry, BulkImagePreview, BulkImageResult } from "@/types/admin";
 
 type Tab = "upload" | "bulk";
 type UploadEntry = { id: string; file: File; preview: string; status: "pending"|"uploading"|"done"|"error"; url?: string; assignedProductId?: number; };
-type BulkEntry = { productId: number; urls: string[]; replace?: boolean };
-type PreviewRow = { productId: number; productName: string; urlCount: number; currentImages: number; found: boolean };
-type PreviewResult = { totalUrls: number; productsNotFound: number; detail: PreviewRow[] };
-type InsertResult = { inserted: number; skipped: number; errors: string[]; ok: boolean };
+type BulkEntry = BulkImageEntry;
+type PreviewResult = BulkImagePreview;
+type InsertResult = BulkImageResult;
 
 function parseJSON(text: string): BulkEntry[] {
   const data = JSON.parse(text);
@@ -33,8 +34,8 @@ function parseCSV(text: string): BulkEntry[] {
   return Object.entries(map).map(([id, urls]) => ({ productId: Number(id), urls }));
 }
 
-const EX_JSON = `[\n  {\n    "productId": 1,\n    "urls": [\n      "https://res.cloudinary.com/.../foto1.jpg",\n      "https://res.cloudinary.com/.../foto2.jpg"\n    ],\n    "replace": false\n  },\n  {\n    "productId": 2,\n    "urls": ["https://res.cloudinary.com/.../foto1.jpg"]\n  }\n]`;
-const EX_CSV = `productId,url\n1,https://res.cloudinary.com/.../foto1.jpg\n1,https://res.cloudinary.com/.../foto2.jpg\n2,https://res.cloudinary.com/.../foto1.jpg`;
+const EX_JSON = `[\n  {\n    "productId": 1,\n    "urls": [\n      "https://tu-servidor.com/foto1.jpg",\n      "https://tu-servidor.com/foto2.jpg"\n    ],\n    "replace": false\n  },\n  {\n    "productId": 2,\n    "urls": ["https://tu-servidor.com/foto1.jpg"]\n  }\n]`;
+const EX_CSV = `productId,url\n1,https://tu-servidor.com/foto1.jpg\n1,https://tu-servidor.com/foto2.jpg\n2,https://tu-servidor.com/foto1.jpg`;
 
 export default function AdminFotosPage() {
   const router = useRouter();
@@ -81,10 +82,7 @@ export default function AdminFotosPage() {
     if (!entry.assignedProductId) return;
     setEntries(prev => prev.map(e => e.id === entry.id ? { ...e, status: "uploading" } : e));
     try {
-      const fd = new FormData(); fd.append("files", entry.file);
-      const res = await fetch(`/api/admin/productos?images=1&id=${entry.assignedProductId}`, { method: "POST", body: fd });
-      if (!res.ok) throw new Error();
-      const data = await res.json();
+      const data = await uploadProductImages(entry.assignedProductId, [entry.file]);
       setEntries(prev => prev.map(e => e.id === entry.id ? { ...e, status: "done", url: data.images?.[data.images.length-1] ?? "" } : e));
     } catch { setEntries(prev => prev.map(e => e.id === entry.id ? { ...e, status: "error" } : e)); }
   };
@@ -106,7 +104,6 @@ export default function AdminFotosPage() {
   const handleBulkFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]; if (!file) return;
     setBulkMode(file.name.endsWith(".csv") ? "csv" : "json");
-    new FileReader().addEventListener("load", ev => setBulkText(ev.target?.result as string ?? ""));
     const reader = new FileReader(); reader.onload = ev => setBulkText(ev.target?.result as string ?? ""); reader.readAsText(file);
     e.target.value = "";
   };
@@ -124,12 +121,7 @@ export default function AdminFotosPage() {
     setBulkEntries(entries);
     setBulkLoading(true);
     try {
-      const res = await fetch("/api/admin/bulk-images?preview=true", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(entries),
-      });
-      setBulkPreview(await res.json());
+      setBulkPreview(await previewBulkImages(entries));
       setBulkStep("preview");
     } catch { setBulkParseError("Error conectando con el servidor."); }
     finally { setBulkLoading(false); }
@@ -138,7 +130,8 @@ export default function AdminFotosPage() {
 
   const handleBulkApply = async () => {
     if (!bulkEntries) return; setBulkLoading(true);
-    try { const res = await fetch("/api/admin/bulk-images", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(bulkEntries) }); setBulkResult(await res.json()); setBulkStep("done"); }
+    try { setBulkResult(await insertBulkImages(bulkEntries)); setBulkStep("done"); }
+    catch (e) { setBulkParseError(e instanceof Error ? e.message : "Error guardando las fotos"); }
     finally { setBulkLoading(false); }
   };
 
