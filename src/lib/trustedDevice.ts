@@ -12,7 +12,8 @@ export function isTrustedDevice(email: string) {
 export function trustDevice(email: string) {
   Cookies.set(TRUSTED_COOKIE, email, {
     expires: TRUSTED_DAYS,
-    secure: process.env.NODE_ENV === "production",
+    // Solo por HTTPS cuando la web va con HTTPS (en local, con http, también funciona)
+    secure: window.location.protocol === "https:",
     sameSite: "strict",
   });
 }
