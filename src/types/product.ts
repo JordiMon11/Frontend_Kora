@@ -18,16 +18,3 @@ export type ProductSize = {
   size: string;
   stock: number;
 };
-
-/** Lo que el panel de administración envía a Odoo al crear o editar un producto. */
-export type ProductInput = {
-  name: string;
-  description: string;
-  price: number;
-  category: string;
-  brand?: string;
-  gender?: Gender | "";
-  images: string[];
-  /** Tallas por nombre ("42", "M"...): Odoo crea las variantes. */
-  sizes: { size: string; stock: number }[];
-};

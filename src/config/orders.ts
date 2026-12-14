@@ -1,6 +1,6 @@
 import type { Order, OrderStatus } from "@/types/order";
 
-// Estados del pedido (los cambia el administrador en Odoo o en /admin/pedidos).
+// Estados del pedido (se cambian en Odoo: Kora > Pedidos > botones Marcar enviado / en tránsito / entregado).
 
 export const ORDER_STEPS: OrderStatus[] = ["PENDING", "SHIPPED", "IN_TRANSIT", "DELIVERED"];
 
@@ -9,14 +9,6 @@ export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
   PENDING: "Realizado",
   SHIPPED: "Enviado",
   IN_TRANSIT: "En camino",
-  DELIVERED: "Entregado",
-};
-
-/** Texto del panel de administración. */
-export const ADMIN_ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
-  PENDING: "Pendiente",
-  SHIPPED: "Enviado",
-  IN_TRANSIT: "En tránsito",
   DELIVERED: "Entregado",
 };
 
@@ -47,11 +39,6 @@ export const DEFAULT_DELIVERY_DAYS = 7;
 
 export function orderStepIndex(status: OrderStatus) {
   return Math.max(0, ORDER_STEPS.indexOf(status));
-}
-
-export function nextOrderStatus(status: OrderStatus): OrderStatus | null {
-  const i = ORDER_STEPS.indexOf(status);
-  return i >= 0 && i < ORDER_STEPS.length - 1 ? ORDER_STEPS[i + 1] : null;
 }
 
 export function deliveryProgress(order: Order) {

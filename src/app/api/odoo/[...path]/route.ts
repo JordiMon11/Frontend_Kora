@@ -5,7 +5,7 @@ import { odooApiUrl, SESSION_COOKIE } from "@/lib/server/odoo";
 // /api/odoo/<ruta> -> <API_URL>/<ruta>, con el token de sesión (cookie httpOnly) como "Authorization: Bearer".
 // Solo deja pasar las rutas de la tienda: el resto de Odoo (backend, /web, /odoo...) no es accesible desde aquí.
 const ALLOWED_ROOTS = new Set(["auth", "users", "products", "reviews", "bag", "checkout", "orders", "wishlist"]);
-const ALLOWED_API = new Set(["admin", "promotions", "contact"]); // /api/<...> de kora_api
+const ALLOWED_API = new Set(["promotions", "contact"]); // /api/<...> de kora_api
 
 function isAllowed(path: string[]) {
   if (path[0] === "api") return ALLOWED_API.has(path[1]);

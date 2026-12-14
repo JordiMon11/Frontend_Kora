@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { sendContactMessage } from "@/services/contact";
 
-// Envía el mensaje a Odoo (POST /api/contact). Aparece en el panel de admin > Reportes
+// Envía el mensaje a Odoo (POST /api/contact). Se lee y se responde en Odoo: Kora > Mensajes de contacto
 // y en Odoo > Kora > Mensajes de contacto, desde donde se responde por correo.
 export default function ContactForm() {
   const [form, setForm] = useState({ name: "", email: "", subject: "", message: "" });

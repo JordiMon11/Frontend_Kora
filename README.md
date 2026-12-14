@@ -40,7 +40,7 @@ La web queda en http://localhost:3000.
 | `app/` | Las páginas (cada carpeta es una dirección: `app/pedidos` → `/pedidos`). |
 | `app/api/odoo/[...path]` | **El único puente con Odoo.** El navegador llama a `/api/odoo/...` y el servidor de la web lo reenvía a Odoo añadiendo la sesión del cliente. Solo deja pasar las rutas de la tienda. |
 | `app/api/auth/*` | Sesión: guardar/borrar la cookie (`set-token`, `logout`), leerla (`me`) y el login con Google/Facebook (`[...nextauth]`). |
-| `services/` | Una función por cada operación con Odoo, agrupadas por tema (`products`, `bag`, `orders`, `payment`, `users`, `reviews`, `wishlist`, `promotions`, `contact`, `admin`, `auth`). Las páginas solo usan estas funciones. |
+| `services/` | Una función por cada operación con Odoo, agrupadas por tema (`products`, `bag`, `orders`, `payment`, `users`, `reviews`, `wishlist`, `promotions`, `contact`, `auth`). Las páginas solo usan estas funciones. |
 | `types/` | Los tipos de datos que devuelve Odoo (`Product`, `Order`, `BagType`...). |
 | `config/` | Todo lo que se puede cambiar sin tocar código: `site.ts` (correo, redes, IVA), `collections.ts` (textos de portada y colecciones), `catalog.ts` (géneros), `orders.ts` (estados del pedido). |
 | `context/` | Estado compartido: sesión (`AuthContext`) y favoritos (`WishlistContext`). |
@@ -52,7 +52,8 @@ La web queda en http://localhost:3000.
 
 - **Qué productos salen en la portada y en las colecciones:** marca la casilla *Destacado*
   en Kora > Productos. Si no hay ninguno marcado, salen los últimos añadidos.
-- **Categorías:** las de Odoo. Los filtros y el panel de administración las leen de Odoo.
+- **Categorías:** las de Odoo. Los filtros de la tienda salen de los productos que envía Odoo.
+- **Gestión de la tienda:** productos, fotos, tallas, stock, pedidos, promociones, clientes y mensajes se gestionan en Odoo (menú Kora). La web no tiene panel `/admin`.
 - **Claves de Stripe:** en Odoo (Kora > Configuración > Stripe). La web no guarda ninguna.
 - **Correos, facturas y números de pedido (KOR-000012):** los genera Odoo.
 
