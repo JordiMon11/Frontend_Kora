@@ -1,17 +1,22 @@
-// Fotos de productos y perfiles. Todas las guarda y sirve Odoo (/web/image/...).
+// Fotos de productos y perfiles. Todas las guarda y sirve Odoo.
+// Fotos de producto: /kora/fotos/<id>?w=<ancho>&h=<alto> (Odoo las reduce al tamaño pedido).
 
 export const PLACEHOLDER_IMAGE = "/placeholder.png";
 
-/**
- * URL de una foto a un tamaño concreto. Odoo reescala las fotos de /web/image
- * con ?width=&height= (así no se descargan a tamaño completo).
- */
+/** Parámetros de tamaño que entiende cada tipo de dirección de Odoo. */
+const SIZE_PARAMS = [
+  { path: "/kora/fotos/", width: "w", height: "h" },
+  { path: "/web/image", width: "width", height: "height" }, // direcciones antiguas
+];
+
+/** URL de una foto a un tamaño concreto (así no se descarga a tamaño completo). */
 export function imageUrl(url: string | null | undefined, size?: { width?: number; height?: number }): string {
   if (!url) return PLACEHOLDER_IMAGE;
-  if (!size || !url.includes("/web/image")) return url;
+  const params = SIZE_PARAMS.find((p) => url.includes(p.path));
+  if (!size || !params) return url;
   const [base, query = ""] = url.split("?");
-  const params = new URLSearchParams(query);
-  if (size.width) params.set("width", String(size.width));
-  if (size.height) params.set("height", String(size.height));
-  return `${base}?${params.toString()}`;
+  const search = new URLSearchParams(query);
+  if (size.width) search.set(params.width, String(size.width));
+  if (size.height) search.set(params.height, String(size.height));
+  return `${base}?${search.toString()}`;
 }
