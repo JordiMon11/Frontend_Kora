@@ -4,19 +4,17 @@ import { useEffect, useRef, useState } from "react";
 import styles from "@/styles/buttons.module.css";
 import { verify2FA, resend2FA } from "@/services/auth";
 import { useAuth } from "@/context/AuthContext";
-import { trustDevice } from "@/lib/trustedDevice";
 
 interface Props {
     email: string;
     /** Lo da Odoo al comprobar la contraseña: sin él no se puede validar el código. */
-    challenge: string;
     rememberMe: boolean;
     /** Se llama con la sesión ya iniciada. */
     onSuccess: () => void;
     onClose: () => void;
 }
 
-export default function TwoFactorModal({ email, challenge, rememberMe, onSuccess, onClose }: Props) {
+export default function TwoFactorModal({ email, rememberMe, onSuccess, onClose }: Props) {
     const [code, setCode] = useState("");
     const [error, setError] = useState(false);
     const [loading, setLoading] = useState(false);
@@ -43,10 +41,9 @@ export default function TwoFactorModal({ email, challenge, rememberMe, onSuccess
         setLoading(true);
 
         try {
-            const data = await verify2FA(challenge, code, rememberMe);
-
-            await signIn(data.token, rememberMe);
-            if (data.trustedDevice) trustDevice(data.trustedDevice);
+            // Con «Recuérdame» el servidor guarda también el dispositivo de confianza (cookie httpOnly)
+            await verify2FA(code, rememberMe);
+            await signIn();
             onSuccess();
 
         } catch (err) {
@@ -63,7 +60,7 @@ export default function TwoFactorModal({ email, challenge, rememberMe, onSuccess
     const handleResend = async () => {
         if (countdown > 0) return;
         try {
-            await resend2FA(challenge);
+            await resend2FA();
             setResent(true);
             setCountdown(60);
             setTimeout(() => setResent(false), 4000);

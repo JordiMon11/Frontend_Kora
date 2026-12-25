@@ -49,8 +49,10 @@ const { handlers } = NextAuth({
       }
       return token;
     },
-    async session({ session, token }) {
-      return { ...session, backendToken: token.backendToken as string | undefined };
+    // El token de Odoo NO se pasa a la sesión de NextAuth (la página podría leerla):
+    // /api/auth/oauth-complete lo saca del JWT cifrado de NextAuth en el servidor.
+    async session({ session }) {
+      return session;
     },
   },
   pages: { signIn: "/auth" },

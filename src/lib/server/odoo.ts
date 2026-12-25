@@ -21,6 +21,35 @@ export function isHttps(req: Request) {
   return (forwarded ?? new URL(req.url).protocol.replace(":", "")) === "https";
 }
 
+/** Cookie httpOnly con la firma de Odoo del dispositivo de confianza («Recuérdame», 30 días). */
+export const TRUSTED_COOKIE = "2fa_trusted";
+
+export function trustedCookieOptions(req: Request) {
+  return { httpOnly: true, secure: isHttps(req), sameSite: "strict" as const, path: "/", maxAge: 30 * DAY };
+}
+
+/** Cookie httpOnly con el "challenge" del segundo paso del login (15 minutos, igual que en Odoo). */
+export const CHALLENGE_COOKIE = "2fa_challenge";
+
+export function challengeCookieOptions(req: Request) {
+  return { httpOnly: true, secure: isHttps(req), sameSite: "strict" as const, path: "/api/odoo/auth", maxAge: 15 * 60 };
+}
+
+/**
+ * Protección CSRF: las peticiones que cambian algo solo se aceptan desde la propia web.
+ * (Además las cookies son SameSite, así que otra web no puede usar la sesión.)
+ */
+export function isSameOrigin(req: Request) {
+  const origin = req.headers.get("origin");
+  if (!origin) return true; // mismo origen sin cabecera Origin (navegadores antiguos, curl)
+  const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
+  try {
+    return new URL(origin).host === host;
+  } catch {
+    return false;
+  }
+}
+
 export function sessionCookieOptions(req: Request, rememberMe = false) {
   return {
     httpOnly: true,

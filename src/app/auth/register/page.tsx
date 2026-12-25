@@ -84,8 +84,8 @@ export default function RegisterPage() {
 
         try {
             // Odoo crea la cuenta y devuelve ya la sesión
-            const data = await register(name + " " + surname, username, email, password);
-            await signIn(data.token, false);
+            await register(name + " " + surname, username, email, password);
+            await signIn();
             router.push("/profile");
         } catch (error) {
             if (error instanceof Error && error.message.includes("usuario")) {

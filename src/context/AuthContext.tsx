@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { clearSession, getSession, saveSession } from "@/services/auth";
+import { clearSession, getSession } from "@/services/auth";
 import type { Role } from "@/types/user";
 
 // Sesión del cliente. El token de Odoo vive en una cookie httpOnly (el navegador no lo ve):
@@ -25,8 +25,8 @@ type AuthContextType = AuthUser & {
   setEmail: (email: string) => void;
   /** Cambia datos ya mostrados (p. ej. tras editar el perfil). */
   updateUser: (changes: Partial<AuthUser>) => void;
-  /** Guarda el token que da Odoo y carga la sesión. */
-  signIn: (token: string, rememberMe?: boolean) => Promise<void>;
+  /** Carga la sesión recién iniciada (el token ya está en la cookie httpOnly). */
+  signIn: () => Promise<void>;
   logout: () => Promise<void>;
 };
 
@@ -69,8 +69,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const updateUser = (changes: Partial<AuthUser>) => setUser((prev) => ({ ...prev, ...changes }));
 
-  const signIn = async (token: string, rememberMe = false) => {
-    await saveSession(token, rememberMe);
+  const signIn = async () => {
     sessionStorage.removeItem(PENDING_EMAIL_KEY);
     await loadSession();
   };

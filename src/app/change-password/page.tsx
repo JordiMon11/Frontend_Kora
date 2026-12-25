@@ -33,8 +33,8 @@ export default function ChangePasswordPage() {
     setSubmitting(true);
     try {
       // Odoo cierra las sesiones de los demás dispositivos; esta sigue con el token nuevo
-      const data = await changePassword(form.currentPassword, form.newPassword);
-      await signIn(data.token);
+      await changePassword(form.currentPassword, form.newPassword);
+      await signIn();
       setDone(true);
     } catch (err) {
       setError(

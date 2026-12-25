@@ -26,11 +26,13 @@ export function checkUsername(username: string) {
  * Primer paso: la contraseña. Odoo devuelve la sesión si el dispositivo es de confianza;
  * si no, envía el código por email y devuelve un "challenge" para el segundo paso.
  */
-export type LoginResult = { token: string } | { twoFactorRequired: true; challenge: string };
+// El token nunca llega a la página: el servidor de la web lo guarda en una cookie httpOnly
+// y aquí solo se recibe si ya hay sesión ("logged").
+export type LoginResult = { logged: true } | { logged: false; twoFactorRequired: true };
 
-export function login(email: string, password: string, trustedDevice?: string) {
+export function login(email: string, password: string, rememberMe = false) {
   return withCodes(
-    api<LoginResult>("/auth/login", { method: "POST", body: { email, password, trustedDevice } }),
+    api<LoginResult>("/auth/login", { method: "POST", body: { email, password, rememberMe } }),
     { 401: "INVALID_CREDENTIALS", 403: "INVALID_CREDENTIALS" },
     "LOGIN_FAILED",
   );
@@ -38,7 +40,7 @@ export function login(email: string, password: string, trustedDevice?: string) {
 
 export function register(name: string, username: string, email: string, password: string) {
   return withCodes(
-    api<{ token: string }>("/auth/register", { method: "POST", body: { name, username, email, password } }),
+    api<{ logged: boolean }>("/auth/register", { method: "POST", body: { name, username, email, password } }),
     {},
     "Error en registro",
   );
@@ -46,8 +48,8 @@ export function register(name: string, username: string, email: string, password
 
 export function changePassword(currentPassword: string, newPassword: string) {
   return withCodes(
-    // Odoo cierra las demás sesiones y devuelve un token nuevo para esta
-    api<{ token: string }>("/auth/change-password", { method: "POST", body: { currentPassword, newPassword } }),
+    // Odoo cierra las demás sesiones; el servidor de la web guarda la nueva de este dispositivo
+    api<{ logged: boolean }>("/auth/change-password", { method: "POST", body: { currentPassword, newPassword } }),
     { 401: "INVALID_CURRENT_PASSWORD", 403: "INVALID_CURRENT_PASSWORD" },
     "CHANGE_FAILED",
   );
@@ -65,16 +67,17 @@ export function resetPasswordWithToken(token: string, newPassword: string) {
   );
 }
 
-export function resend2FA(challenge: string) {
-  return withCodes(api("/auth/2fa/resend", { method: "POST", body: { challenge } }), {}, "RESEND_2FA_ERROR");
+// El "challenge" del primer paso lo guarda y lo envía el servidor de la web (cookie httpOnly)
+export function resend2FA() {
+  return withCodes(api("/auth/2fa/resend", { method: "POST", body: {} }), {}, "RESEND_2FA_ERROR");
 }
 
 /** Segundo paso: el código del email. Con "Recuérdame" Odoo firma también el dispositivo. */
-export function verify2FA(challenge: string, code: string, rememberMe: boolean) {
+export function verify2FA(code: string, rememberMe: boolean) {
   return withCodes(
-    api<{ token: string; trustedDevice?: string }>("/auth/2fa/verify", {
+    api<{ logged: boolean }>("/auth/2fa/verify", {
       method: "POST",
-      body: { challenge, code, rememberMe },
+      body: { code, rememberMe },
     }),
     { 401: "INVALID_CODE" },
     "VERIFY_2FA_ERROR",
@@ -88,13 +91,10 @@ export async function getSession(): Promise<Session> {
   return res.ok ? res.json() : { logged: false };
 }
 
-export async function saveSession(token: string, rememberMe = false) {
-  const res = await fetch("/api/auth/set-token", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ token, rememberMe }),
-  });
-  if (!res.ok) throw new Error("No se pudo guardar la sesión");
+/** Vuelta de Google/Facebook: el servidor de la web pasa la sesión a la cookie httpOnly. */
+export async function completeOAuthSession() {
+  const res = await fetch("/api/auth/oauth-complete", { method: "POST" });
+  return res.ok;
 }
 
 export async function clearSession() {

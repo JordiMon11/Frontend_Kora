@@ -9,7 +9,6 @@ import { login } from "@/services/auth";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import TwoFactorModal from "@/components/Modals/TwoFactorModal";
-import { trustedDeviceToken } from "@/lib/trustedDevice";
 
 export default function LoginPage() {
     const [password, setPassword] = useState("");
@@ -17,7 +16,7 @@ export default function LoginPage() {
     const [error, setError] = useState(false);
     const [errorMsg, setErrorMsg] = useState("");
     const [loading, setLoading] = useState(false);
-    const [challenge, setChallenge] = useState<string | null>(null);
+    const [twoFactor, setTwoFactor] = useState(false);
 
     const router = useRouter();
     const { email, signIn } = useAuth();
@@ -35,15 +34,15 @@ export default function LoginPage() {
         setLoading(true);
 
         try {
-            const data = await login(email, password, trustedDeviceToken());
+            const data = await login(email, password, rememberMe);
 
-            if ("token" in data) {
+            if (data.logged) {
                 // Dispositivo de confianza (firmado por Odoo): entra directamente
-                await signIn(data.token, rememberMe);
+                await signIn();
                 router.push("/profile");
             } else {
                 // Odoo ya ha enviado el código por email; el modal inicia la sesión al validarlo
-                setChallenge(data.challenge);
+                setTwoFactor(true);
             }
 
         } catch (err) {
@@ -120,13 +119,12 @@ export default function LoginPage() {
                 <FacebookButton />
             </div>
 
-            {challenge && (
+            {twoFactor && (
                 <TwoFactorModal
                     email={email}
-                    challenge={challenge}
                     rememberMe={rememberMe}
                     onSuccess={() => router.push("/profile")}
-                    onClose={() => setChallenge(null)}
+                    onClose={() => setTwoFactor(false)}
                 />
             )}
         </div>

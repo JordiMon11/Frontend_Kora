@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { resetPasswordWithToken } from "@/services/auth";
 import { isValidPassword, PASSWORD_HINT } from "@/lib/password";
@@ -10,8 +10,13 @@ import PasswordField from "@/components/Account/PasswordField";
 type Step = "form" | "success" | "invalid";
 
 export default function ResetPasswordPage() {
-  const token = useSearchParams().get("token");
+  const [token] = useState(useSearchParams().get("token"));
   const [step, setStep] = useState<Step>(token ? "form" : "invalid");
+
+  // El enlace del correo lleva el token: se quita de la barra y del historial al abrir la página
+  useEffect(() => {
+    if (token) window.history.replaceState(null, "", "/reset-password");
+  }, [token]);
   const [form, setForm] = useState({ newPassword: "", confirmPassword: "" });
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
