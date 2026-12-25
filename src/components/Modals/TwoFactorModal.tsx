@@ -8,13 +8,15 @@ import { trustDevice } from "@/lib/trustedDevice";
 
 interface Props {
     email: string;
+    /** Lo da Odoo al comprobar la contraseña: sin él no se puede validar el código. */
+    challenge: string;
     rememberMe: boolean;
     /** Se llama con la sesión ya iniciada. */
     onSuccess: () => void;
     onClose: () => void;
 }
 
-export default function TwoFactorModal({ email, rememberMe, onSuccess, onClose }: Props) {
+export default function TwoFactorModal({ email, challenge, rememberMe, onSuccess, onClose }: Props) {
     const [code, setCode] = useState("");
     const [error, setError] = useState(false);
     const [loading, setLoading] = useState(false);
@@ -41,10 +43,10 @@ export default function TwoFactorModal({ email, rememberMe, onSuccess, onClose }
         setLoading(true);
 
         try {
-            const data = await verify2FA(email, code);
+            const data = await verify2FA(challenge, code, rememberMe);
 
             await signIn(data.token, rememberMe);
-            if (rememberMe) trustDevice(email);
+            if (data.trustedDevice) trustDevice(data.trustedDevice);
             onSuccess();
 
         } catch (err) {
@@ -61,7 +63,7 @@ export default function TwoFactorModal({ email, rememberMe, onSuccess, onClose }
     const handleResend = async () => {
         if (countdown > 0) return;
         try {
-            await resend2FA(email);
+            await resend2FA(challenge);
             setResent(true);
             setCountdown(60);
             setTimeout(() => setResent(false), 4000);

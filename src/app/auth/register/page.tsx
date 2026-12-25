@@ -8,7 +8,7 @@ import Link from "next/link";
 import { useState, useEffect } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { useRouter } from "next/navigation";
-import { login, register, checkUsername } from "@/services/auth";
+import { register, checkUsername } from "@/services/auth";
 import { isValidPassword, PASSWORD_HINT, USERNAME_HINT, USERNAME_PATTERN } from "@/lib/password";
 import HourglassIcon from "@/components/Icons/HourglassIcon";
 import CheckIcon from "@/components/Icons/Checkicon";
@@ -83,8 +83,8 @@ export default function RegisterPage() {
         }
 
         try {
-            await register(name + " " + surname, username, email, password);
-            const data = await login(email, password);
+            // Odoo crea la cuenta y devuelve ya la sesión
+            const data = await register(name + " " + surname, username, email, password);
             await signIn(data.token, false);
             router.push("/profile");
         } catch (error) {

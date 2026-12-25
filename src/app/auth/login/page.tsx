@@ -5,11 +5,11 @@ import { useEffect, useState } from "react";
 import styles from "@/styles/buttons.module.css";
 import GoogleButton from "@/components/GoogleButton";
 import FacebookButton from "@/components/FacebookButton";
-import { login, send2FA } from "@/services/auth";
+import { login } from "@/services/auth";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import TwoFactorModal from "@/components/Modals/TwoFactorModal";
-import { isTrustedDevice, trustDevice } from "@/lib/trustedDevice";
+import { trustedDeviceToken } from "@/lib/trustedDevice";
 
 export default function LoginPage() {
     const [password, setPassword] = useState("");
@@ -17,7 +17,7 @@ export default function LoginPage() {
     const [error, setError] = useState(false);
     const [errorMsg, setErrorMsg] = useState("");
     const [loading, setLoading] = useState(false);
-    const [show2FA, setShow2FA] = useState(false);
+    const [challenge, setChallenge] = useState<string | null>(null);
 
     const router = useRouter();
     const { email, signIn } = useAuth();
@@ -35,24 +35,22 @@ export default function LoginPage() {
         setLoading(true);
 
         try {
-            const data = await login(email, password);
+            const data = await login(email, password, trustedDeviceToken());
 
-            if (isTrustedDevice(email)) {
-                // Dispositivo de confianza: entra directamente
+            if ("token" in data) {
+                // Dispositivo de confianza (firmado por Odoo): entra directamente
                 await signIn(data.token, rememberMe);
-                if (rememberMe) trustDevice(email);
                 router.push("/profile");
             } else {
-                // Pide el código que llega por email; el modal inicia la sesión al validarlo
-                await send2FA(email);
-                setShow2FA(true);
+                // Odoo ya ha enviado el código por email; el modal inicia la sesión al validarlo
+                setChallenge(data.challenge);
             }
 
         } catch (err) {
             if (err instanceof Error) {
                 if (err.message === "INVALID_CREDENTIALS") {
                     setError(true);
-                } else if (err.message === "SEND_2FA_ERROR") {
+                } else if (err.message.startsWith("No se pudo enviar el código")) {
                     setErrorMsg("No se pudo enviar el código de verificación. Comprueba tu correo o inténtalo de nuevo.");
                 } else {
                     setErrorMsg("Error al iniciar sesión. Inténtalo de nuevo.");
@@ -122,12 +120,13 @@ export default function LoginPage() {
                 <FacebookButton />
             </div>
 
-            {show2FA && (
+            {challenge && (
                 <TwoFactorModal
                     email={email}
+                    challenge={challenge}
                     rememberMe={rememberMe}
                     onSuccess={() => router.push("/profile")}
-                    onClose={() => setShow2FA(false)}
+                    onClose={() => setChallenge(null)}
                 />
             )}
         </div>

@@ -22,9 +22,15 @@ export function checkUsername(username: string) {
   return api<boolean>("/auth/check-username", { method: "POST", body: { username } });
 }
 
-export function login(email: string, password: string) {
+/**
+ * Primer paso: la contraseña. Odoo devuelve la sesión si el dispositivo es de confianza;
+ * si no, envía el código por email y devuelve un "challenge" para el segundo paso.
+ */
+export type LoginResult = { token: string } | { twoFactorRequired: true; challenge: string };
+
+export function login(email: string, password: string, trustedDevice?: string) {
   return withCodes(
-    api<{ token: string }>("/auth/login", { method: "POST", body: { email, password } }),
+    api<LoginResult>("/auth/login", { method: "POST", body: { email, password, trustedDevice } }),
     { 401: "INVALID_CREDENTIALS", 403: "INVALID_CREDENTIALS" },
     "LOGIN_FAILED",
   );
@@ -32,7 +38,7 @@ export function login(email: string, password: string) {
 
 export function register(name: string, username: string, email: string, password: string) {
   return withCodes(
-    api("/auth/register", { method: "POST", body: { name, username, email, password } }),
+    api<{ token: string }>("/auth/register", { method: "POST", body: { name, username, email, password } }),
     {},
     "Error en registro",
   );
@@ -40,7 +46,8 @@ export function register(name: string, username: string, email: string, password
 
 export function changePassword(currentPassword: string, newPassword: string) {
   return withCodes(
-    api("/auth/change-password", { method: "POST", body: { currentPassword, newPassword } }),
+    // Odoo cierra las demás sesiones y devuelve un token nuevo para esta
+    api<{ token: string }>("/auth/change-password", { method: "POST", body: { currentPassword, newPassword } }),
     { 401: "INVALID_CURRENT_PASSWORD", 403: "INVALID_CURRENT_PASSWORD" },
     "CHANGE_FAILED",
   );
@@ -58,17 +65,17 @@ export function resetPasswordWithToken(token: string, newPassword: string) {
   );
 }
 
-export function send2FA(email: string) {
-  return withCodes(api("/auth/2fa/send", { method: "POST", body: { email } }), {}, "SEND_2FA_ERROR");
+export function resend2FA(challenge: string) {
+  return withCodes(api("/auth/2fa/resend", { method: "POST", body: { challenge } }), {}, "RESEND_2FA_ERROR");
 }
 
-export function resend2FA(email: string) {
-  return withCodes(api("/auth/2fa/resend", { method: "POST", body: { email } }), {}, "RESEND_2FA_ERROR");
-}
-
-export function verify2FA(email: string, code: string) {
+/** Segundo paso: el código del email. Con "Recuérdame" Odoo firma también el dispositivo. */
+export function verify2FA(challenge: string, code: string, rememberMe: boolean) {
   return withCodes(
-    api<{ token: string }>("/auth/2fa/verify", { method: "POST", body: { email, code } }),
+    api<{ token: string; trustedDevice?: string }>("/auth/2fa/verify", {
+      method: "POST",
+      body: { challenge, code, rememberMe },
+    }),
     { 401: "INVALID_CODE" },
     "VERIFY_2FA_ERROR",
   );

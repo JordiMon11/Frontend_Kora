@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { changePassword } from "@/services/auth";
+import { useAuth } from "@/context/AuthContext";
 import { isValidPassword, PASSWORD_HINT } from "@/lib/password";
 import { useRequireLogin } from "@/hooks/useRequireLogin";
 import AccountLayout, { AccountCard, FormError, StatusCard, SubmitButton } from "@/components/Account/AccountLayout";
@@ -11,6 +12,7 @@ import LoadingSpinner from "@/components/LoadingSpinner";
 
 export default function ChangePasswordPage() {
   const { ready } = useRequireLogin();
+  const { signIn } = useAuth();
   const [done, setDone] = useState(false);
   const [form, setForm] = useState({ currentPassword: "", newPassword: "", confirmPassword: "" });
   const [error, setError] = useState<string | null>(null);
@@ -30,7 +32,9 @@ export default function ChangePasswordPage() {
 
     setSubmitting(true);
     try {
-      await changePassword(form.currentPassword, form.newPassword);
+      // Odoo cierra las sesiones de los demás dispositivos; esta sigue con el token nuevo
+      const data = await changePassword(form.currentPassword, form.newPassword);
+      await signIn(data.token);
       setDone(true);
     } catch (err) {
       setError(
